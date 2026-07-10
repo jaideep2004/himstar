@@ -18,8 +18,7 @@ export async function POST(request: Request) {
     assertDomain(file.size <= maxSizeBytes, "File must be 5 MB or smaller.", 400);
 
     const { url } = await uploadBlob(file, `kyc/${user.id}`);
-    const absoluteUrl = url.startsWith("http") ? url : new URL(url, request.url).toString();
-    return jsonOk({ url: absoluteUrl }, { status: 201 });
+    return jsonOk({ url }, { status: 201 });
   } catch (error) {
     return jsonError(error);
   }

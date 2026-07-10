@@ -6,6 +6,10 @@ function hasToken(): boolean {
   return !!process.env.BLOB_READ_WRITE_TOKEN;
 }
 
+function getBaseUrl(): string {
+  return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+}
+
 export async function uploadBlob(
   file: File,
   folder: string,
@@ -22,8 +26,16 @@ export async function uploadBlob(
     return { url };
   }
 
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "BLOB_READ_WRITE_TOKEN is not set. Video and image uploads require Vercel Blob in production. " +
+      "Add BLOB_READ_WRITE_TOKEN to your Vercel environment variables.",
+    );
+  }
+
   const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
   await mkdir(uploadDir, { recursive: true });
   await writeFile(path.join(uploadDir, fileName), Buffer.from(await file.arrayBuffer()));
-  return { url: `/uploads/${folder}/${fileName}` };
+  const url = `${getBaseUrl()}/uploads/${folder}/${fileName}`;
+  return { url };
 }
