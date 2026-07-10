@@ -12,6 +12,7 @@ export const rewardRuleCreateSchema = z
     amount: z.number().min(0).default(0),
     itemName: z.string().max(120).optional(),
     itemValue: z.number().min(0).optional(),
+    goodieImageUrl: z.string().min(1).optional(),
     status: z.enum(["active", "paused", "archived"]).default("active"),
     notes: z.string().max(500).optional(),
   })

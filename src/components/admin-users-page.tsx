@@ -60,44 +60,52 @@ export function AdminUsersPage() {
   const [pendingDeleteUser, setPendingDeleteUser] = useState<AdminUser | null>(null);
 
   async function loadUsers() {
-    const query = roleFilter === "all" ? "" : `?role=${roleFilter}`;
-    const res = await fetch(`/api/admin/users${query}`, { cache: "no-store" });
-    const data = (await res.json()) as { users?: AdminUser[]; error?: string };
-    if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load users."); return; }
-    setUsers(data.users ?? []);
-    setStatus("idle");
+    try {
+      const query = roleFilter === "all" ? "" : `?role=${roleFilter}`;
+      const res = await fetch(`/api/admin/users${query}`, { cache: "no-store" });
+      const data = (await res.json()) as { users?: AdminUser[]; error?: string };
+      if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load users."); return; }
+      setUsers(data.users ?? []);
+      setStatus("idle");
+    } catch { setStatus("error"); toast.error("Unable to load users."); }
   }
 
   async function deleteUser(id: string) {
-    const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { toast.error(data.error ?? "Unable to delete user."); return; }
-    toast.success("User deleted.");
-    await loadUsers();
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { toast.error(data.error ?? "Unable to delete user."); return; }
+      toast.success("User deleted.");
+      await loadUsers();
+    } catch { toast.error("Unable to delete user."); }
   }
 
   async function updateUser(id: string, patch: Partial<Pick<AdminUser, "status" | "role">>) {
-    const res = await fetch(`/api/admin/users/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to update user."); return; }
-    toast.success(patch.status === "blocked" ? "User blocked." : "User reactivated.");
-    await loadUsers();
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to update user."); return; }
+      toast.success(patch.status === "blocked" ? "User blocked." : "User reactivated.");
+      await loadUsers();
+    } catch { setStatus("error"); toast.error("Unable to update user."); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const query = roleFilter === "all" ? "" : `?role=${roleFilter}`;
-      const res = await fetch(`/api/admin/users${query}`, { cache: "no-store" });
-      const data = (await res.json()) as { users?: AdminUser[]; error?: string };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load users."); return; }
-      setUsers(data.users ?? []);
-      setStatus("idle");
+      try {
+        const query = roleFilter === "all" ? "" : `?role=${roleFilter}`;
+        const res = await fetch(`/api/admin/users${query}`, { cache: "no-store" });
+        const data = (await res.json()) as { users?: AdminUser[]; error?: string };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load users."); return; }
+        setUsers(data.users ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); toast.error("Unable to load users."); } }
     }
     void load();
     return () => { ignore = true; };

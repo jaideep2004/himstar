@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { toLocalUrl } from "@/lib/urls";
 
 export function PageHeader({
   eyebrow,
@@ -207,6 +208,10 @@ export type ReviewVideo = {
   videoUrl: string;
   durationSeconds: number;
   status: string;
+  participantName?: string | null;
+  contestTitle?: string | null;
+  roundTitle?: string | null;
+  roundNumber?: number | null;
 };
 
 export function VideoReviewModal({
@@ -247,19 +252,19 @@ export function VideoReviewModal({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="video-review-player">
-          <video src={video.videoUrl} controls playsInline preload="metadata" />
+          <video src={toLocalUrl(video.videoUrl)} controls playsInline preload="metadata" />
         </div>
         <div className="video-review-side">
           <p className="eyebrow">Submission review</p>
-          <h2 id="video-review-title">{video.participantId}</h2>
+          <h2 id="video-review-title">{video.participantName ?? `Submission #${video._id?.slice(-6) ?? "N/A"}`}</h2>
           <dl>
             <div>
               <dt>Contest</dt>
-              <dd>{video.contestId}</dd>
+              <dd>{video.contestTitle ?? video.contestId}</dd>
             </div>
             <div>
               <dt>Round</dt>
-              <dd>{video.roundId}</dd>
+              <dd>{video.roundTitle ?? `Round ${video.roundNumber ?? video.roundId}`}</dd>
             </div>
             <div>
               <dt>Duration</dt>

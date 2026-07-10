@@ -2,7 +2,7 @@ import { assertDomain } from "@/lib/errors";
 import type { ContestState } from "../types";
 
 export const contestTransitions: Record<ContestState, ContestState[]> = {
-  draft: ["published", "cancelled"],
+  draft: ["registration_open", "published", "cancelled"],
   published: ["registration_open", "cancelled"],
   registration_open: ["registration_closed", "cancelled"],
   registration_closed: ["running", "cancelled"],

@@ -26,36 +26,39 @@ export function AdminNotificationsPage() {
   const [message, setMessage] = useState("");
 
   async function refresh() {
-    const res = await fetch("/api/admin/notification-templates", { cache: "no-store" });
-    const data = (await res.json()) as { templates?: Template[] };
-    if (!res.ok) { setStatus("error"); return; }
-    setTemplates(data.templates ?? []);
-    setStatus("idle");
+    try {
+      const res = await fetch("/api/admin/notification-templates", { cache: "no-store" });
+      const d = (await res.json()) as { templates?: Template[] };
+      if (res.ok) setTemplates(d.templates ?? []);
+    } catch { setTemplates([]); }
   }
 
-  useEffect(() => { let ignore = false; async function load() { const res = await fetch("/api/admin/notification-templates", { cache: "no-store" }); const d = (await res.json()) as { templates?: Template[] }; if (ignore) return; if (!res.ok) { setStatus("error"); return; } setTemplates(d.templates ?? []); setStatus("idle"); } void load(); return () => { ignore = true; }; }, []);
+  useEffect(() => { let ignore = false; async function load() { try { const res = await fetch("/api/admin/notification-templates", { cache: "no-store" }); const d = (await res.json()) as { templates?: Template[] }; if (ignore) return; if (!res.ok) { setStatus("error"); return; } setTemplates(d.templates ?? []); setStatus("idle"); } catch { if (!ignore) setStatus("error"); } } void load(); return () => { ignore = true; }; }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
-    const form = new FormData(event.currentTarget);
-    const res = await fetch("/api/admin/notification-templates", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        key: String(form.get("key") ?? ""),
-        channel: String(form.get("channel") ?? ""),
-        subject: String(form.get("subject") ?? "") || undefined,
-        body: String(form.get("body") ?? ""),
-        variables: String(form.get("variables") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-        enabled: form.get("enabled") === "on",
-      }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { setMessage(data.error ?? "Template save failed."); return; }
-    event.currentTarget.reset();
-    setMessage("Template saved.");
-    await refresh();
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
+    try {
+      const res = await fetch("/api/admin/notification-templates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          key: String(form.get("key") ?? ""),
+          channel: String(form.get("channel") ?? ""),
+          subject: String(form.get("subject") ?? "") || undefined,
+          body: String(form.get("body") ?? ""),
+          variables: String(form.get("variables") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+          enabled: form.get("enabled") === "on",
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { setMessage(data.error ?? "Template save failed."); return; }
+      formEl.reset();
+      setMessage("Template saved.");
+      await refresh();
+    } catch { setMessage("Template save failed."); }
   }
 
   return (

@@ -17,12 +17,14 @@ export function AdminQuizPage() {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const res = await fetch("/api/admin/quiz", { cache: "no-store" });
-      const data = (await res.json()) as { quizzes?: Quiz[]; error?: string };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); return; }
-      setQuizzes(data.quizzes ?? []);
-      setStatus("idle");
+      try {
+        const res = await fetch("/api/admin/quiz", { cache: "no-store" });
+        const data = (await res.json()) as { quizzes?: Quiz[]; error?: string };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); return; }
+        setQuizzes(data.quizzes ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) setStatus("error"); }
     }
     void load();
     return () => { ignore = true; };

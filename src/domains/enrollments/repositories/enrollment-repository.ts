@@ -14,6 +14,16 @@ export async function insertEnrollment(enrollment: ContestParticipant) {
   return result.insertedId.toString();
 }
 
+export async function listContestEnrollments(contestId: string) {
+  const db = await getDb();
+  return db
+    .collection<ContestParticipant>("contest_participants")
+    .find({ contestId })
+    .sort({ joinedAt: -1 })
+    .limit(200)
+    .toArray();
+}
+
 export async function listUserEnrollments(userId: string) {
   const db = await getDb();
   return db

@@ -47,14 +47,16 @@ export function AdminWalletsPage() {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const response = await fetch("/api/admin/wallets", { cache: "no-store" });
-      const data = (await response.json()) as { wallets?: Wallet[]; withdrawals?: Withdrawal[]; ledger?: LedgerEntry[]; error?: string };
-      if (ignore) return;
-      if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load wallets."); return; }
-      setWallets(data.wallets ?? []);
-      setWithdrawals(data.withdrawals ?? []);
-      setLedger(data.ledger ?? []);
-      setStatus("idle");
+      try {
+        const response = await fetch("/api/admin/wallets", { cache: "no-store" });
+        const data = (await response.json()) as { wallets?: Wallet[]; withdrawals?: Withdrawal[]; ledger?: LedgerEntry[]; error?: string };
+        if (ignore) return;
+        if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load wallets."); return; }
+        setWallets(data.wallets ?? []);
+        setWithdrawals(data.withdrawals ?? []);
+        setLedger(data.ledger ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Unable to load wallets."); } }
     }
     void load();
     return () => { ignore = true; };

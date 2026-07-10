@@ -18,6 +18,16 @@ export async function findContestBySlug(slug: string) {
   return db.collection<Contest>("contests").findOne({ slug, ...notDeletedFilter });
 }
 
+export async function findContestsByJudgeId(judgeId: string) {
+  const db = await getDb();
+  return db
+    .collection<Contest>("contests")
+    .find({ judgeIds: judgeId, ...notDeletedFilter })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .toArray();
+}
+
 export async function findContestById(id: string) {
   const db = await getDb();
   return db.collection<Contest>("contests").findOne({

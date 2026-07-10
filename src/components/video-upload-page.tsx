@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import { StatusPill } from "@/components/ui/workspace";
+import { toLocalUrl } from "@/lib/urls";
 import { toast } from "sonner";
 
 type Enrollment = { contestId: string; status: string };
@@ -18,6 +19,9 @@ type Video = {
   durationSeconds: number;
   status: string;
   rejectionReason?: string;
+  contestTitle?: string | null;
+  roundTitle?: string | null;
+  roundNumber?: number | null;
 };
 
 const ALLOWED_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
@@ -215,35 +219,39 @@ export function VideoUploadPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!videoFile || !selectedContestId || !selectedRoundId) return;
+    const form = event.currentTarget;
 
-    setUploadPhase("getting-url");
+    setUploadPhase("uploading");
+    setUploadProgress(0);
     setMessage("");
 
     try {
-      // 1. get presigned URL from server
-      const urlRes = await fetch("/api/videos/upload-url", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          contestId: selectedContestId,
-          roundId: selectedRoundId,
-          fileName: videoFile.name,
-          mimeType: videoFile.type || "video/mp4",
-          sizeBytes: videoFile.size,
-          durationSeconds: 60,
-        }),
+      const formData = new FormData();
+      formData.set("file", videoFile);
+      formData.set("contestId", selectedContestId);
+      formData.set("roundId", selectedRoundId);
+      formData.set("durationSeconds", "60");
+
+      const xhr = new XMLHttpRequest();
+      const uploadResult = await new Promise<{ videoUrl: string }>((resolve, reject) => {
+        xhr.open("POST", "/api/videos/upload-url");
+        xhr.upload.addEventListener("progress", (e) => {
+          if (e.lengthComputable) {
+            setUploadProgress(Math.round((e.loaded / e.total) * 100));
+          }
+        });
+        xhr.addEventListener("load", () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { resolve(JSON.parse(xhr.responseText) as { videoUrl: string }); } catch { reject(new Error("Invalid response.")); }
+          } else {
+            try { const d = JSON.parse(xhr.responseText) as { error?: string }; reject(new Error(d.error ?? "Upload failed.")); } catch { reject(new Error(`Upload failed (${xhr.status}).`)); }
+          }
+        });
+        xhr.addEventListener("error", () => reject(new Error("Network error during upload.")));
+        xhr.addEventListener("abort", () => reject(new Error("Upload aborted.")));
+        xhr.send(formData);
       });
-      if (!urlRes.ok) {
-        const errData = (await urlRes.json()) as { error?: string };
-        throw new Error(errData.error ?? "Failed to get upload URL.");
-      }
-      const { uploadUrl, videoUrl } = (await urlRes.json()) as { uploadUrl: string; videoUrl: string };
 
-      // 2. upload file directly to S3 with progress
-      setUploadPhase("uploading");
-      await uploadToS3(uploadUrl, videoFile);
-
-      // 3. submit video metadata
       setUploadPhase("submitting");
       const submitRes = await fetch("/api/videos/submit", {
         method: "POST",
@@ -251,7 +259,7 @@ export function VideoUploadPage() {
         body: JSON.stringify({
           contestId: selectedContestId,
           roundId: selectedRoundId,
-          videoUrl,
+          videoUrl: uploadResult.videoUrl,
           durationSeconds: 60,
         }),
       });
@@ -264,7 +272,7 @@ export function VideoUploadPage() {
       setStatus("success");
       setMessage("Video submitted for moderation.");
       toast.success("Video submitted for moderation.");
-      event.currentTarget.reset();
+      form.reset();
       setVideoFile(null);
       setSelectedContestId("");
       setSelectedRoundId("");
@@ -277,32 +285,6 @@ export function VideoUploadPage() {
       toast.error(msg);
       setUploadPhase("idle");
     }
-  }
-
-  function uploadToS3(url: string, file: File): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-
-      xhr.upload.addEventListener("progress", (e) => {
-        if (e.lengthComputable) {
-          setUploadProgress(Math.round((e.loaded / e.total) * 100));
-        }
-      });
-
-      xhr.addEventListener("load", () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-        } else {
-          reject(new Error(`Upload failed (${xhr.status}).`));
-        }
-      });
-
-      xhr.addEventListener("error", () => reject(new Error("Network error during upload.")));
-      xhr.addEventListener("abort", () => reject(new Error("Upload aborted.")));
-      xhr.send(file);
-    });
   }
 
   const isSubmitting = uploadPhase !== "idle";
@@ -401,11 +383,11 @@ export function VideoUploadPage() {
               {videos.map((v, idx) => (
                 <tr key={v._id ?? v.videoUrl} style={{ animation: `fadeSlideIn 0.2s ease ${idx * 0.04}s both` }}>
                   <td>
-                    <a className="ghost-link" href={v.videoUrl} target="_blank" rel="noreferrer">Open video</a>
+                    <a className="ghost-link" href={toLocalUrl(v.videoUrl)} target="_blank" rel="noreferrer">Open video</a>
                     <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{v.durationSeconds}s{v.rejectionReason ? ` · ${v.rejectionReason}` : ""}</div>
                   </td>
-                  <td>{contests.find((c) => c._id === v.contestId)?.title ?? v.contestId}</td>
-                  <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{v.roundId}</td>
+                  <td>{v.contestTitle ?? contests.find((c) => c._id === v.contestId)?.title ?? "Unknown contest"}</td>
+                  <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{v.roundTitle ?? `Round ${v.roundNumber ?? "N/A"}`}</td>
                   <td><StatusPill value={v.status} /></td>
                 </tr>
               ))}

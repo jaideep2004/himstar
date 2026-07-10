@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { getCurrentUser } from "@/domains/auth/services/session-cookie";
 import { requirePermission } from "@/domains/permissions/guard";
 import { assertDomain } from "@/lib/errors";
 import { jsonError, jsonOk } from "@/lib/http";
+import { uploadBlob } from "@/lib/blob-storage";
 
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxSizeBytes = 6 * 1024 * 1024;
@@ -18,14 +17,8 @@ export async function POST(request: Request) {
     assertDomain(allowedTypes.has(file.type), "Upload JPG, PNG, or WEBP only.", 400);
     assertDomain(file.size <= maxSizeBytes, "File must be 6 MB or smaller.", 400);
 
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "rewards");
-    await mkdir(uploadDir, { recursive: true });
-
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const fileName = `${Date.now()}-${safeName}`;
-    await writeFile(path.join(uploadDir, fileName), Buffer.from(await file.arrayBuffer()));
-
-    const url = `/uploads/rewards/${fileName}`;
+    let { url } = await uploadBlob(file, "rewards");
+    if (!url.startsWith("http")) url = new URL(url, request.url).toString();
     return jsonOk({ url }, { status: 201 });
   } catch (error) {
     return jsonError(error);

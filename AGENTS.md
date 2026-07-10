@@ -222,3 +222,33 @@ Rules:
 - If graphify-out/wiki/index.md exists, navigate it instead of reading raw files
 - For cross-module "how does X relate to Y" questions, prefer `graphify query "<question>"`, `graphify path "<A>" "<B>"`, or `graphify explain "<concept>"` over grep — these traverse the graph's EXTRACTED + INFERRED edges instead of scanning files
 - After modifying code files in this session, run `graphify update .` to keep the graph current (AST-only, no API cost)
+
+---
+
+## ENGINEERING STANDARD
+
+Build production systems, not demos.
+
+Never implement a feature that only appears to work.
+
+Design for real-world usage from the beginning.
+
+Every feature should consider:
+
+* edge cases
+* failure scenarios
+* recovery mechanisms
+* scalability
+* maintainability
+* observability
+* backwards compatibility when applicable
+
+Think beyond the happy path.
+
+Implement complete workflows, not isolated endpoints.
+
+Prefer solving the underlying problem over satisfying the immediate request.
+
+Build with the mindset of a senior software engineer responsible for long-term ownership.
+
+Avoid temporary shortcuts unless they are explicitly marked as technical debt.

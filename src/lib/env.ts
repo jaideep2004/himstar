@@ -14,10 +14,6 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: envString,
   RAZORPAY_KEY_SECRET: envString,
   RAZORPAY_WEBHOOK_SECRET: envString,
-  AWS_REGION: envString,
-  AWS_ACCESS_KEY_ID: envString,
-  AWS_SECRET_ACCESS_KEY: envString,
-  AWS_S3_BUCKET: envString,
   REDIS_URL: envString,
   APP_URL: envStringWithDefault("http://localhost:3000"),
   GOOGLE_CLIENT_ID: envString,
@@ -28,6 +24,8 @@ const envSchema = z.object({
   GMAIL_APP_PASS: envString,
   RAZORPAY_ACCOUNT_NUMBER: envString,
   NEXT_PUBLIC_RAZORPAY_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  ADMIN_SEED_EMAIL: envString,
+  BLOB_READ_WRITE_TOKEN: envString,
 });
 
 export const env = envSchema.parse(process.env);

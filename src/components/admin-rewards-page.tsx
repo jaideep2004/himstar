@@ -33,21 +33,25 @@ export function AdminRewardsPage() {
   const [message, setMessage] = useState("");
 
   async function loadRules() {
-    const response = await fetch("/api/admin/reward-rules", { cache: "no-store" });
-    if (response.ok) {
-      const data = (await response.json()) as { rules?: RewardRule[] };
-      setRules(data.rules ?? []);
-    }
+    try {
+      const response = await fetch("/api/admin/reward-rules", { cache: "no-store" });
+      if (response.ok) {
+        const data = (await response.json()) as { rules?: RewardRule[] };
+        setRules(data.rules ?? []);
+      }
+    } catch { setRules([]); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const response = await fetch("/api/admin/reward-rules", { cache: "no-store" });
-      if (response.ok) {
-        const data = (await response.json()) as { rules?: RewardRule[] };
-        if (!ignore) setRules(data.rules ?? []);
-      }
+      try {
+        const response = await fetch("/api/admin/reward-rules", { cache: "no-store" });
+        if (response.ok) {
+          const data = (await response.json()) as { rules?: RewardRule[] };
+          if (!ignore) setRules(data.rules ?? []);
+        }
+      } catch { if (!ignore) setRules([]); }
     }
     void load();
     return () => { ignore = true; };
@@ -84,19 +88,21 @@ export function AdminRewardsPage() {
   }
 
   async function setStatus(id: string, status: string) {
-    const response = await fetch(`/api/admin/reward-rules/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (!response.ok) { toast.error("Reward status update failed."); return; }
-    toast.success(`Reward ${status}.`);
-    await loadRules();
+    try {
+      const response = await fetch(`/api/admin/reward-rules/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) { toast.error("Reward status update failed."); return; }
+      toast.success(`Reward ${status}.`);
+      await loadRules();
+    } catch { toast.error("Reward status update failed."); }
   }
 
   const totals = useMemo(() => ({
     active: rules.filter((r) => r.status === "active").length,
-    amount: rules.filter((r) => r.status === "active").reduce((s, r) => s + (r.amount || r.itemValue || 0), 0),
+    amount: rules.filter((r) => r.status === "active").reduce((s, r) => s + (r.rewardType === "cash" ? r.amount : (r.itemValue ?? 0)), 0),
     paused: rules.filter((r) => r.status === "paused").length,
   }), [rules]);
 

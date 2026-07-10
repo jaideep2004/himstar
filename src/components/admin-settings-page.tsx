@@ -37,16 +37,18 @@ export function AdminSettingsPage() {
   useEffect(() => {
     let ignore = false;
     async function loadSettings() {
-      const response = await fetch("/api/admin/settings", { cache: "no-store" });
-      if (response.ok) {
-        const data = (await response.json()) as { settings?: PlatformSettings };
-        if (!ignore) {
-          setSettings(data.settings ?? fallback);
-          setStatus("idle");
+      try {
+        const response = await fetch("/api/admin/settings", { cache: "no-store" });
+        if (response.ok) {
+          const data = (await response.json()) as { settings?: PlatformSettings };
+          if (!ignore) {
+            setSettings(data.settings ?? fallback);
+            setStatus("idle");
+          }
+        } else {
+          if (!ignore) setStatus("error");
         }
-      } else {
-        if (!ignore) setStatus("error");
-      }
+      } catch { if (!ignore) setStatus("error"); }
     }
     void loadSettings();
     return () => { ignore = true; };
@@ -56,27 +58,30 @@ export function AdminSettingsPage() {
     event.preventDefault();
     setStatus("saving");
     setMessage("");
-    const form = new FormData(event.currentTarget);
-    const res = await fetch("/api/admin/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        platformName: String(form.get("platformName") ?? ""),
-        supportEmail: String(form.get("supportEmail") ?? ""),
-        registrationEnabled: form.get("registrationEnabled") === "on",
-        votingEnabled: form.get("votingEnabled") === "on",
-        maintenanceMode: form.get("maintenanceMode") === "on",
-      }),
-    });
-    const data = (await res.json()) as { settings?: PlatformSettings; error?: string };
-    if (!res.ok) {
-      setStatus("error");
-      setMessage(data.error ?? "Settings update failed.");
-      return;
-    }
-    setSettings(data.settings ?? settings);
-    setStatus("success");
-    setMessage("Settings saved successfully.");
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          platformName: String(form.get("platformName") ?? ""),
+          supportEmail: String(form.get("supportEmail") ?? ""),
+          registrationEnabled: form.get("registrationEnabled") === "on",
+          votingEnabled: form.get("votingEnabled") === "on",
+          maintenanceMode: form.get("maintenanceMode") === "on",
+        }),
+      });
+      const data = (await res.json()) as { settings?: PlatformSettings; error?: string };
+      if (!res.ok) {
+        setStatus("error");
+        setMessage(data.error ?? "Settings update failed.");
+        return;
+      }
+      setSettings(data.settings ?? settings);
+      setStatus("success");
+      setMessage("Settings saved successfully.");
+    } catch { setStatus("error"); setMessage("Settings update failed."); }
   }
 
   const toggles = [

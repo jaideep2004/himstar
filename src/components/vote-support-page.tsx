@@ -5,6 +5,7 @@ import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import HowToVoteOutlined from "@mui/icons-material/HowToVoteOutlined";
 import { toast } from "sonner";
 import { ActionBar, EmptyState, StatusPill } from "@/components/ui/workspace";
+import { toLocalUrl } from "@/lib/urls";
 
 type Contest = { _id?: string; title: string; slug: string; state: string };
 type Round = { _id?: string; title: string; state: string };
@@ -35,6 +36,23 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
   const [selectedRoundId, setSelectedRoundId] = useState(query.roundId);
   const [activeVideoId, setActiveVideoId] = useState("");
   const [message, setMessage] = useState("");
+  const [authRequired, setAuthRequired] = useState("");
+  const [currentUserId, setCurrentUserId] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    async function load() {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { id?: string; user?: { id: string } };
+        if (!ignore) setCurrentUserId(data.id ?? data.user?.id ?? "");
+      }
+    }
+    void load();
+    return () => { ignore = true; };
+  }, []);
+
+  const isOwnVideo = (video: Video) => currentUserId && video.participantId === currentUserId;
 
   const selectedContest = useMemo(() => contests.find((c) => c.slug === selectedSlug), [contests, selectedSlug]);
 
@@ -109,13 +127,15 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
 
   async function vote(video: Video) {
     setMessage("");
+    setAuthRequired("");
     const res = await fetch(`/api/contests/${selectedSlug}/vote`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ roundId: video.roundId, participantId: video.participantId }),
     });
+    if (res.status === 401) { setAuthRequired("vote"); setMessage("Sign in to vote."); toast.error("Sign in to vote."); return; }
     const data = (await res.json()) as { error?: string };
-    if (!res.ok) { const err = data.error ?? "Sign in to vote or check contest status."; setMessage(err); toast.error(err); return; }
+    if (!res.ok) { const err = data.error ?? "Cannot vote."; setMessage(err); toast.error(err); return; }
     setMessage("Vote recorded. Leaderboard will update live.");
     toast.success("Vote recorded. Leaderboard will update live.");
   }
@@ -123,13 +143,15 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
   async function comment(video: Video, body: string) {
     if (!video._id || !body.trim()) return;
     setMessage("");
+    setAuthRequired("");
     const res = await fetch(`/api/videos/${video._id}/comments`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ body }),
     });
+    if (res.status === 401) { setAuthRequired("comment"); setMessage("Sign in to comment."); toast.error("Sign in to comment."); return; }
     const data = (await res.json()) as { error?: string };
-    if (!res.ok) { setMessage(data.error ?? "Sign in to comment."); toast.error(data.error ?? "Sign in to comment."); return; }
+    if (!res.ok) { setMessage(data.error ?? "Cannot comment."); toast.error(data.error ?? "Cannot comment."); return; }
     setMessage("Comment posted.");
     toast.success("Comment posted.");
     await loadComments(video._id);
@@ -137,7 +159,7 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
 
   async function copyShare(video: Video) {
     const origin = typeof window === "undefined" ? "" : window.location.origin;
-    const url = `${origin}/viewer?contest=${selectedSlug}&roundId=${video.roundId}&participantId=${video.participantId}`;
+    const url = `${origin}/videos?contest=${selectedSlug}&roundId=${video.roundId}&participantId=${video.participantId}`;
     await navigator.clipboard.writeText(url);
     setMessage("Vote link copied.");
     toast.success("Vote link copied.");
@@ -178,62 +200,71 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
       </ActionBar>
 
       {message ? (
-        <div className={`banner-message ${message.includes("failed") || message.includes("already") || message.includes("cannot") ? "banner-message-danger" : "banner-message-success"}`} style={{ marginBottom: 16 }}>
+        <div className={`banner-message ${message.includes("failed") || message.includes("cannot") ? "banner-message-danger" : "banner-message-success"}`} style={{ marginBottom: 16 }}>
           {message}
+          {authRequired ? (
+            <a href="/login" className="btn-compact btn-compact-primary" style={{ marginLeft: 12 }}>
+              Sign in
+            </a>
+          ) : null}
         </div>
       ) : null}
 
-      <section className="action-card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+      <section className="action-card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))" }}>
         {videos.length === 0 ? (
           <div style={{ gridColumn: "1 / -1" }}>
             <EmptyState title="No approved videos" description="Admin must approve submissions before viewers can vote." />
           </div>
         ) : null}
-        {videos.map((video) => (
-          <article className={`card-elevated ${highlightedParticipant === video.participantId ? "card-accent-top" : ""}`} key={video._id ?? video.videoUrl} style={{ padding: 0, overflow: "hidden" }}>
-            <div style={{ position: "relative", background: "#000" }}>
+        {videos.map((video) => {
+          const own = isOwnVideo(video);
+          return (
+          <article className={`card-elevated ${highlightedParticipant === video.participantId ? "card-accent-top" : ""}`} key={video._id ?? video.videoUrl} style={{ padding: 0, overflow: "hidden", borderRadius: 12, transition: "transform .15s,box-shadow .15s" }}>
+            <div style={{ position: "relative", background: "#000", borderTopLeftRadius: 12, borderTopRightRadius: 12 }}>
               <video
                 data-feed-video={video._id ?? video.videoUrl}
-                src={video.videoUrl}
-                poster={video.thumbnailUrl}
+                src={toLocalUrl(video.videoUrl)}
+                poster={video.thumbnailUrl ? toLocalUrl(video.thumbnailUrl) : undefined}
                 controls
                 playsInline
                 preload="metadata"
                 onPlay={() => setActiveVideoId(video._id ?? video.videoUrl)}
-                style={{ width: "100%", display: "block", maxHeight: 300, objectFit: "contain" }}
+                style={{ width: "100%", display: "block", maxHeight: 300, objectFit: "contain", borderTopLeftRadius: 12, borderTopRightRadius: 12 }}
               />
             </div>
-            <div style={{ padding: "12px 16px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <StatusPill value="approved" />
-                <strong style={{ fontSize: 14 }}>{video.participantId}</strong>
+            <div style={{ padding: "14px 18px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <StatusPill value={own ? "submitted" : "approved"} />
+                <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-secondary)" }}>{own ? "Your entry" : "Participant entry"}</span>
               </div>
-              <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-                <button className="btn-compact btn-compact-primary" type="button" onClick={() => void vote(video)}>
-                  <HowToVoteOutlined style={{ fontSize: 14 }} /> Vote
-                </button>
+              <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+                {own ? null : (
+                  <button className="btn-compact btn-compact-primary" type="button" onClick={() => void vote(video)}>
+                    <HowToVoteOutlined style={{ fontSize: 14 }} /> Vote
+                  </button>
+                )}
                 <a className="btn-compact" href={`/leaderboard?contestId=${video.contestId}&roundId=${video.roundId}`}>
                   Leaderboard
                 </a>
-                {!viewerMode ? (
-                  <button className="btn-compact" type="button" onClick={() => void copyShare(video)}>
-                    <ContentCopyOutlined style={{ fontSize: 14 }} /> Share
-                  </button>
-                ) : null}
+                <button className="btn-compact" type="button" onClick={() => void copyShare(video)}>
+                  <ContentCopyOutlined style={{ fontSize: 14 }} /> Share
+                </button>
               </div>
+              {own ? null : (
               <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
                 {(commentsByVideo[video._id ?? ""] ?? []).slice(0, 3).map((c) => (
                   <p key={c._id ?? `${c.userId}-${c.createdAt}`} style={{ fontSize: 13, margin: "2px 0", color: "var(--text-secondary)" }}>
-                    <strong style={{ color: "var(--text-primary)" }}>{c.userId}</strong> {c.body}
+                    <strong style={{ color: "var(--text-primary)" }}>User</strong> {c.body}
                   </p>
                 ))}
                 <form
                   style={{ display: "flex", gap: 6, marginTop: 8 }}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const f = new FormData(e.currentTarget);
+                    const form = e.currentTarget;
+                    const f = new FormData(form);
                     const body = String(f.get("body") ?? "");
-                    e.currentTarget.reset();
+                    form.reset();
                     void comment(video, body);
                   }}
                 >
@@ -241,9 +272,11 @@ export function VoteSupportPage({ viewerMode = false }: { viewerMode?: boolean }
                   <button className="btn-compact" type="submit" disabled={!video._id}>Post</button>
                 </form>
               </div>
+              )}
             </div>
           </article>
-        ))}
+          );
+        })}
       </section>
     </main>
   );

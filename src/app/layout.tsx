@@ -17,6 +17,12 @@ export const metadata: Metadata = {
   title: "Himstar Platform",
   description:
     "Next.js contest platform for video contests, judging, payments, KYC, leaderboards, and wallet rewards.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/bharatsetu.png", sizes: "32x32", type: "image/png" },
+    ],
+  },
 };
 
 const themeScript = `

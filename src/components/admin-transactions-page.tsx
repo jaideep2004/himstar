@@ -32,12 +32,14 @@ export function AdminTransactionsPage() {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const res = await fetch("/api/admin/transactions", { cache: "no-store" });
-      const data = (await res.json()) as { transactions?: Transaction[]; error?: string };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load transactions."); return; }
-      setTransactions(data.transactions ?? []);
-      setStatus("idle");
+      try {
+        const res = await fetch("/api/admin/transactions", { cache: "no-store" });
+        const data = (await res.json()) as { transactions?: Transaction[]; error?: string };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load transactions."); return; }
+        setTransactions(data.transactions ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Unable to load transactions."); } }
     }
     void load();
     return () => { ignore = true; };

@@ -159,7 +159,7 @@ export function LeaderboardPage() {
                   ) : null}
                 </td>
                 <td>
-                  <strong>{row.participantId}</strong>
+                  <strong>Entry #{row.rank}</strong>
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{round?.title ?? "Round"}</div>
                 </td>
                 <td>{row.votes}</td>

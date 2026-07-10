@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import AnalyticsOutlined from "@mui/icons-material/AnalyticsOutlined";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
@@ -20,6 +20,8 @@ import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutl
 import PersonOutlineOutlined from "@mui/icons-material/PersonOutlineOutlined";
 import RedeemOutlined from "@mui/icons-material/RedeemOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
+import PersonOutlined from "@mui/icons-material/PersonOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
@@ -106,7 +108,8 @@ function isActive(pathname: string, href: string) {
 function Brand({ subtitle }: { subtitle?: string }) {
   return (
     <Link className="app-logo" href="/">
-      <span className="app-logo-mark" aria-hidden="true">*</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/images/bharatsetu.png" alt="" className="app-logo-mark" />
       <span>Himstar{subtitle ? <small>{subtitle}</small> : null}</span>
     </Link>
   );
@@ -121,11 +124,13 @@ function NotifDropdown({ mode }: { mode: "admin" | "participant" }) {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const res = await fetch("/api/announcements", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { announcements?: Announcement[] };
-        if (!ignore) setAnnouncements(data.announcements ?? []);
-      }
+      try {
+        const res = await fetch("/api/announcements", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as { announcements?: Announcement[] };
+          if (!ignore) setAnnouncements(data.announcements ?? []);
+        }
+      } catch { if (!ignore) setAnnouncements([]); }
     }
     void load();
     return () => { ignore = true; };
@@ -172,15 +177,114 @@ function NotifDropdown({ mode }: { mode: "admin" | "participant" }) {
   );
 }
 
+function UserDropdown({ mode }: { mode: "admin" | "participant" }) {
+  const [user, setUser] = useState<{ id: string; name: string; email: string; role: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as { user?: { id: string; name: string; email: string; role: string } | null };
+          if (!ignore && data.user) setUser(data.user);
+        }
+      } catch { if (!ignore) setUser(null); }
+    }
+    void load();
+    return () => { ignore = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  async function handleLogout() {
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (res.ok) router.push("/login");
+    } catch { router.push("/login"); }
+  }
+
+  const initials = user?.name
+    ?.split(" ")
+    .map((s: string) => s[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2) ?? (mode === "admin" ? "AD" : "PR");
+
+  return (
+    <div ref={ref} className="user-dropdown-wrap" style={{ position: "relative" }}>
+      <button
+        className="user-chip"
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="User menu"
+        style={{ cursor: "pointer", border: "none", background: "none", display: "flex", alignItems: "center", gap: 10, padding: "4px 8px", borderRadius: "var(--radius-sm)" }}
+      >
+        <span className="avatar">{initials}</span>
+        <div style={{ textAlign: "left" }}>
+          <strong style={{ fontSize: 13, display: "block" }}>{user?.name ?? (mode === "admin" ? "Admin" : "User")}</strong>
+          <p className="mini-muted" style={{ fontSize: 11, margin: 0 }}>{user?.role ?? mode}</p>
+        </div>
+      </button>
+      {open ? (
+        <div
+          style={{
+            position: "absolute", top: "calc(100% + 6px)", right: 0, minWidth: 200,
+            background: "var(--card-bg)", border: "1px solid var(--glass-border)",
+            borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-md)",
+            padding: 6, zIndex: 100,
+          }}
+        >
+          <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--glass-border)", marginBottom: 4 }}>
+            <strong style={{ fontSize: 13 }}>{user?.name ?? "User"}</strong>
+            <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: 0 }}>{user?.email ?? ""}</p>
+          </div>
+          <Link
+            href={mode === "admin" ? "/admin/settings" : "/participant/profile"}
+            className="dropdown-item"
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)", textDecoration: "none" }}
+            onClick={() => setOpen(false)}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-bg)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <PersonOutlined style={{ fontSize: 18 }} /> Profile
+          </Link>
+          <button
+            type="button"
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: "var(--radius-sm)", fontSize: 13, background: "none", border: "none", color: "var(--text-primary)", cursor: "pointer", width: "100%" }}
+            onClick={() => void handleLogout()}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-bg)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <LogoutOutlined style={{ fontSize: 18 }} /> Logout
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Topbar({ mode, collapsed, onToggleSidebar }: { mode: "admin" | "participant"; collapsed: boolean; onToggleSidebar: () => void }) {
   const [searchQuery, setSearchQuery] = useState("");
+
+  const router = useRouter();
 
   function handleSearch(e: React.FormEvent | React.KeyboardEvent) {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
     const base = mode === "admin" ? "/admin" : "/participant";
-    window.location.href = `${base}?search=${encodeURIComponent(q)}`;
+    router.push(`${base}?search=${encodeURIComponent(q)}`);
   }
 
   return (
@@ -201,13 +305,7 @@ function Topbar({ mode, collapsed, onToggleSidebar }: { mode: "admin" | "partici
       <div className="topbar-actions">
         <ThemeToggle />
         <NotifDropdown mode={mode} />
-        <div className="user-chip">
-          <span className="avatar">{mode === "admin" ? "AU" : "JD"}</span>
-          <div>
-            <strong>{mode === "admin" ? "Admin User" : "Hi, Jaideep"}</strong>
-            <p className="mini-muted">{mode === "admin" ? "Super Admin" : "Gold Tier"}</p>
-          </div>
-        </div>
+        <UserDropdown mode={mode} />
       </div>
     </header>
   );
@@ -228,8 +326,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
               {group.items.map((item) => {
                 const active = isActive(pathname, item.href) || item.children?.some((child) => isActive(pathname, child.href));
                 return (
-                  <div className={`nav-tree ${active ? "nav-tree-open" : ""}`} key={`${group.label}-${item.label}`}>
-                    <Link className={`admin-nav-item ${active ? "admin-nav-item-active" : ""}`} href={item.href}>
+                    <div className={`nav-tree ${active ? "nav-tree-open" : ""}`} key={`${group.label}-${item.label}`}>
+                    <Link className={`admin-nav-item ${active ? "admin-nav-item-active" : ""}`} href={item.href} title={collapsed ? item.label : undefined}>
                       <span>
                         <span className="nav-icon" aria-hidden="true">{item.icon}</span>
                         <span className="nav-label">{item.label}</span>
@@ -239,7 +337,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     {item.children?.length ? (
                       <div className="nav-subitems">
                         {item.children.map((child) => (
-                          <Link className={`nav-subitem ${isActive(pathname, child.href) ? "nav-subitem-active" : ""}`} href={child.href} key={child.href}>{child.label}</Link>
+                          <Link className={`nav-subitem ${isActive(pathname, child.href) ? "nav-subitem-active" : ""}`} href={child.href} key={child.href} title={collapsed ? child.label : undefined}>{child.label}</Link>
                         ))}
                       </div>
                     ) : null}
@@ -272,8 +370,8 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
         <aside className="dashboard-sidebar">
           <Brand />
           <nav className="side-nav" aria-label="Participant navigation">
-            {participantLinks.map((item) => (
-              <Link className={`admin-nav-item ${isActive(pathname, item.href) ? "admin-nav-item-active" : ""}`} href={item.href} key={item.label}>
+              {participantLinks.map((item) => (
+              <Link className={`admin-nav-item ${isActive(pathname, item.href) ? "admin-nav-item-active" : ""}`} href={item.href} key={item.label} title={collapsed ? item.label : undefined}>
                 <span>
                   <span className="nav-icon" aria-hidden="true">{item.icon}</span>
                   <span className="nav-label">{item.label}</span>

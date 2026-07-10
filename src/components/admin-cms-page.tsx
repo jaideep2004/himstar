@@ -19,9 +19,11 @@ export function AdminCmsPage() {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const pgRes = await fetch("/api/admin/cms/pages", { cache: "no-store" });
-      if (ignore) return;
-      if (pgRes.ok) { setPages((await pgRes.json()).pages ?? []); }
+      try {
+        const pgRes = await fetch("/api/admin/cms/pages", { cache: "no-store" });
+        if (ignore) return;
+        if (pgRes.ok) { setPages((await pgRes.json()).pages ?? []); }
+      } catch { if (!ignore) setPages([]); }
     }
     void load();
     return () => { ignore = true; };
@@ -43,8 +45,10 @@ export function AdminCmsPage() {
     const data = (await res.json()) as { ok?: boolean; error?: string };
     if (!res.ok) { setMessage(data.error ?? "Save failed."); return; }
     setMessage("Page saved.");
-    const [pgRes] = await Promise.all([fetch("/api/admin/cms/pages", { cache: "no-store" })]);
-    if (pgRes.ok) { setPages((await pgRes.json()).pages ?? []); }
+    try {
+      const pgRes = await fetch("/api/admin/cms/pages", { cache: "no-store" });
+      if (pgRes.ok) { setPages((await pgRes.json()).pages ?? []); }
+    } catch { setPages([]); }
   }
 
   return (

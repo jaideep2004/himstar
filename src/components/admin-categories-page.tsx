@@ -43,17 +43,20 @@ export function AdminCategoriesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [catUploading, setCatUploading] = useState(false);
 
   useEffect(() => {
     let ignore = false;
     async function load() {
       setStatus("loading");
-      const res = await fetch("/api/admin/contest-categories", { cache: "no-store" });
-      const data = (await res.json()) as { categories?: CategoryRow[]; error?: string };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); return; }
-      setCategories(data.categories ?? []);
-      setStatus("idle");
+      try {
+        const res = await fetch("/api/admin/contest-categories", { cache: "no-store" });
+        const data = (await res.json()) as { categories?: CategoryRow[]; error?: string };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); return; }
+        setCategories(data.categories ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) setStatus("error"); }
     }
     void load();
     return () => { ignore = true; };
@@ -84,29 +87,33 @@ export function AdminCategoriesPage() {
   async function handleSave() {
     if (!form.name.trim() || !form.slug.trim()) { toast.error("Name and slug required."); return; }
     setBusy(true);
-    const res = await fetch(editTarget ? `/api/admin/contest-categories/${editTarget._id}` : "/api/admin/contest-categories", {
-      method: editTarget ? "PATCH" : "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { toast.error(data.error ?? "Save failed."); setBusy(false); return; }
-    toast.success(editTarget ? "Category updated." : "Category created.");
-    setBusy(false);
-    closePanel();
-    setRefreshKey((k) => k + 1);
+    try {
+      const res = await fetch(editTarget ? `/api/admin/contest-categories/${editTarget._id}` : "/api/admin/contest-categories", {
+        method: editTarget ? "PATCH" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { toast.error(data.error ?? "Save failed."); setBusy(false); return; }
+      toast.success(editTarget ? "Category updated." : "Category created.");
+      setBusy(false);
+      closePanel();
+      setRefreshKey((k) => k + 1);
+    } catch { toast.error("Save failed due to network error."); setBusy(false); }
   }
 
   async function handleDelete() {
     if (!deleteTarget) return;
     setBusy(true);
-    const res = await fetch(`/api/admin/contest-categories/${deleteTarget._id}`, { method: "DELETE" });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { toast.error(data.error ?? "Delete failed."); setBusy(false); setDeleteTarget(null); return; }
-    toast.success("Category deleted.");
-    setBusy(false);
-    setDeleteTarget(null);
-    setRefreshKey((k) => k + 1);
+    try {
+      const res = await fetch(`/api/admin/contest-categories/${deleteTarget._id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { toast.error(data.error ?? "Delete failed."); setBusy(false); setDeleteTarget(null); return; }
+      toast.success("Category deleted.");
+      setBusy(false);
+      setDeleteTarget(null);
+      setRefreshKey((k) => k + 1);
+    } catch { toast.error("Delete failed due to network error."); setBusy(false); setDeleteTarget(null); }
   }
 
   return (
@@ -240,8 +247,20 @@ export function AdminCategoriesPage() {
                 <input className="input-control" value={form.slug} onChange={(e) => { setSlugTouched(true); setForm((prev) => ({ ...prev, slug: e.target.value })); }} placeholder="e.g. music" style={{ fontFamily: "var(--font-mono)" }} />
               </div>
               <div className="input-field">
-                <label>Image URL</label>
-                <input className="input-control" value={form.imageUrl ?? ""} onChange={(e) => setForm((prev) => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://..." />
+                <label>Image</label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="input-control" disabled={catUploading} style={{ padding: 10, minHeight: 44 }} onChange={async (e) => {
+                  const f = e.target.files?.[0]; if (!f) return;
+                  setCatUploading(true);
+                  try {
+                    const fd = new FormData(); fd.set("file", f);
+                    const r = await fetch("/api/uploads/category-image", { method: "POST", body: fd });
+                    const data = (await r.json()) as { url?: string; error?: string };
+                    if (!r.ok || !data.url) { toast.error(data.error ?? "Upload failed"); setCatUploading(false); return; }
+                    setForm((prev) => ({ ...prev, imageUrl: data.url }));
+                    toast.success("Image uploaded");
+                  } catch { toast.error("Image upload failed"); }
+                  setCatUploading(false);
+                }} />
                 {form.imageUrl ? (
                   <div style={{ marginTop: 8, borderRadius: 10, overflow: "hidden", border: "1px solid var(--glass-border)", width: 80, height: 80, background: "var(--surface-2)" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}

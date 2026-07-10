@@ -184,32 +184,34 @@ export function AdminDashboardPage() {
   useEffect(() => {
     let ignore = false;
     async function loadDashboard() {
-      const [analyticsRes, contestsRes, kycRes, videosRes, withdrawalsRes] = await Promise.all([
-        fetch("/api/admin/analytics", { cache: "no-store" }),
-        fetch("/api/admin/contests", { cache: "no-store" }),
-        fetch("/api/admin/kyc?status=pending", { cache: "no-store" }),
-        fetch("/api/admin/videos", { cache: "no-store" }),
-        fetch("/api/admin/withdrawals?status=pending", { cache: "no-store" }),
-      ]);
-      if (ignore) return;
-      if (![analyticsRes, contestsRes, kycRes, videosRes, withdrawalsRes].every((r) => r.ok)) {
-        setStatus("error");
-        return;
-      }
-      const [ad, cd, kd, vd, wd] = await Promise.all([
-        analyticsRes.json() as Promise<{ summary?: AnalyticsSummary }>,
-        contestsRes.json() as Promise<{ contests?: ContestRow[] }>,
-        kycRes.json() as Promise<{ requests?: QueueRow[] }>,
-        videosRes.json() as Promise<{ videos?: QueueRow[] }>,
-        withdrawalsRes.json() as Promise<{ withdrawals?: QueueRow[] }>,
-      ]);
-      if (ignore) return;
-      setSummary(ad.summary ?? emptySummary);
-      setContests(cd.contests ?? []);
-      setKyc(kd.requests ?? []);
-      setVideos(vd.videos ?? []);
-      setWithdrawals(wd.withdrawals ?? []);
-      setStatus("idle");
+      try {
+        const [analyticsRes, contestsRes, kycRes, videosRes, withdrawalsRes] = await Promise.all([
+          fetch("/api/admin/analytics", { cache: "no-store" }),
+          fetch("/api/admin/contests", { cache: "no-store" }),
+          fetch("/api/admin/kyc?status=pending", { cache: "no-store" }),
+          fetch("/api/admin/videos", { cache: "no-store" }),
+          fetch("/api/admin/withdrawals?status=pending", { cache: "no-store" }),
+        ]);
+        if (ignore) return;
+        if (![analyticsRes, contestsRes, kycRes, videosRes, withdrawalsRes].every((r) => r.ok)) {
+          setStatus("error");
+          return;
+        }
+        const [ad, cd, kd, vd, wd] = await Promise.all([
+          analyticsRes.json() as Promise<{ summary?: AnalyticsSummary }>,
+          contestsRes.json() as Promise<{ contests?: ContestRow[] }>,
+          kycRes.json() as Promise<{ requests?: QueueRow[] }>,
+          videosRes.json() as Promise<{ videos?: QueueRow[] }>,
+          withdrawalsRes.json() as Promise<{ withdrawals?: QueueRow[] }>,
+        ]);
+        if (ignore) return;
+        setSummary(ad.summary ?? emptySummary);
+        setContests(cd.contests ?? []);
+        setKyc(kd.requests ?? []);
+        setVideos(vd.videos ?? []);
+        setWithdrawals(wd.withdrawals ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) setStatus("error"); }
     }
     void loadDashboard();
     return () => { ignore = true; };

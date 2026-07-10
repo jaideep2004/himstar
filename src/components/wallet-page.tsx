@@ -90,8 +90,8 @@ export function WalletPage() {
         </article>
         <article className="hero-stat card-elevated">
           <span className="hero-stat-label">Wallet ID</span>
-          <strong className="hero-stat-value" style={{ fontSize: 14, fontFamily: "monospace", color: "var(--text-secondary)" }}>{wallet?._id ?? "Not created"}</strong>
-          <span className="hero-stat-detail">Internal reference</span>
+          <strong className="hero-stat-value" style={{ fontSize: 14, color: "var(--text-secondary)" }}>{wallet ? `#${wallet._id?.slice(-6) ?? "N/A"}` : "Not created"}</strong>
+          <span className="hero-stat-detail">Reference for support</span>
         </article>
       </div>
 

@@ -189,9 +189,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       <section className="auth-shell">
         <aside className="auth-brand-panel">
           <Link className="app-logo" href="/">
-            <span className="app-logo-mark" aria-hidden="true">
-              *
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/bharatsetu.png" alt="" className="app-logo-mark" />
             Himstar
           </Link>
 
@@ -362,7 +361,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             ) : null}
 
             <label>
-              Email or Phone Number
+              Email
               <div className="auth-field">
                 <EmailOutlined aria-hidden="true" />
                 <input
@@ -371,6 +370,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                   autoComplete="email"
                   spellCheck={false}
                   placeholder="you@himstar.in…"
+                  required
                 />
               </div>
             </label>
@@ -384,6 +384,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                   type={showPassword ? "text" : "password"}
                   autoComplete={isRegister ? "new-password" : "current-password"}
                   placeholder="Enter your password…"
+                  required
                 />
                 <button
                   className="password-toggle"

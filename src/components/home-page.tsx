@@ -1,8 +1,24 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
-import type { CSSProperties } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useEffect, useState, type CSSProperties } from "react";
+import { PublicHeader } from "@/components/public-header";
 import { BannerCarousel } from "@/components/banner-carousel";
+
+type CategoryProp = { name: string; slug: string; imageUrl: string | null };
+type ContestProp = { _id: string; title: string; slug: string; bannerUrl: string | null; heroImageUrl: string | null; prizePool: number; entryFee: number; state: string };
+
+const catThemes = [
+	{ icon: "♪", accent: "#c084fc", gradient: "linear-gradient(145deg, #2b0f45 0%, #1a1025 100%)" },
+	{ icon: "✦", accent: "#60a5fa", gradient: "linear-gradient(145deg, #0f1f45 0%, #101825 100%)" },
+	{ icon: "▣", accent: "#f59e0b", gradient: "linear-gradient(145deg, #3a2218 0%, #161210 100%)" },
+	{ icon: "◎", accent: "#34d399", gradient: "linear-gradient(145deg, #0f3b2e 0%, #101d18 100%)" },
+	{ icon: "⚘", accent: "#f472b6", gradient: "linear-gradient(145deg, #3a1f2e 0%, #161014 100%)" },
+	{ icon: "◇", accent: "#fb923c", gradient: "linear-gradient(145deg, #3a2a12 0%, #161410 100%)" },
+	{ icon: "⊞", accent: "#a78bfa", gradient: "linear-gradient(145deg, #1f1447 0%, #11101d 100%)" },
+	{ icon: "⊡", accent: "#2dd4bf", gradient: "linear-gradient(145deg, #0f3338 0%, #10181a 100%)" },
+];
 
 const stats = [
 	["[T]", "500+", "Live Contests"],
@@ -12,88 +28,61 @@ const stats = [
 ];
 
 const steps = [
-	[
-		"01",
-		"[+]",
-		"Create Your Profile",
-		"Sign up, complete your profile, and get verified.",
-	],
-	[
-		"02",
-		"[*]",
-		"Join Contests",
-		"Explore contests that match your talent and passion.",
-	],
-	[
-		"03",
-		"[^]",
-		"Showcase & Compete",
-		"Submit entries, get votes, and impress judges.",
-	],
-	[
-		"04",
-		"[$]",
-		"Win & Earn",
-		"Win rewards, cash prizes, and build your reputation.",
-	],
+	["01", "/images/user1.png", "Create Your Profile", "Sign up, complete your profile, and get verified."],
+	["02", "/images/user2.png", "Join Contests", "Explore contests that match your talent and passion."],
+	["03", "/images/user3.png", "Showcase & Compete", "Submit entries, get votes, and impress judges."],
+	["04", "/images/user4.png", "Win & Earn", "Win rewards, cash prizes, and build your reputation."],
 ];
 
-const categories = [
-	["Singing", "120+ Contests", "linear-gradient(145deg, #2b0f45, #10131d)"],
-	["Dancing", "95+ Contests", "linear-gradient(145deg, #1f1447, #111827)"],
-	[
-		"Art & Painting",
-		"70+ Contests",
-		"linear-gradient(145deg, #3a2218, #10131d)",
-	],
-	["Photography", "60+ Contests", "linear-gradient(145deg, #102f3b, #10131d)"],
-	["Writing", "80+ Contests", "linear-gradient(145deg, #2d2414, #10131d)"],
-	["Fashion", "50+ Contests", "linear-gradient(145deg, #401331, #10131d)"],
-	[
-		"Other Talents",
-		"100+ Contests",
-		"linear-gradient(145deg, #172032, #10131d)",
-	],
-];
+const stateLabels: Record<string, string> = {
+	registration_open: "Open for registration",
+	running: "Live now",
+	completed: "Completed",
+	draft: "Coming soon",
+	published: "Coming soon",
+};
 
 export function HomePage() {
+	const [categories, setCategories] = useState<CategoryProp[]>([]);
+	const [contests, setContests] = useState<ContestProp[]>([]);
+
+	useEffect(() => {
+		async function load() {
+			try {
+				const [catRes, conRes] = await Promise.all([
+					fetch("/api/contest-categories"),
+					fetch("/api/contests"),
+				]);
+				if (catRes.ok) {
+					const catData = (await catRes.json()) as { categories?: CategoryProp[] };
+					setCategories(catData.categories ?? []);
+				}
+				if (conRes.ok) {
+					const conData = (await conRes.json()) as { contests?: ContestProp[] };
+					setContests(
+						(conData.contests ?? []).map((c) => ({
+							_id: c._id ?? "",
+							title: c.title ?? "",
+							slug: c.slug ?? "",
+							bannerUrl: c.bannerUrl ?? null,
+							heroImageUrl: c.heroImageUrl ?? null,
+							prizePool: Number(c.prizePool ?? 0),
+							entryFee: Number(c.entryFee ?? 0),
+							state: c.state ?? "draft",
+						})),
+					);
+				}
+		} catch { /* fetch errors silently ignored — data defaults to empty */ }
+	}
+		void load();
+	}, []);
+
+	const premiumContests = contests.filter((c) => c.state === "registration_open" || c.state === "running").slice(0, 6);
+	const catDecor = categories.map((c, i) => ({ ...c, ...catThemes[i % catThemes.length] }));
 	return (
 		<main className='home-page'>
+			<PublicHeader />
 			<div className='home-shell'>
-				<header className='home-nav' aria-label='Primary'>
-					<Link className='app-logo' href='/'>
-						<span className='app-logo-mark' aria-hidden='true'>
-							*
-						</span>
-						Himstar
-					</Link>
-					<nav>
-						<Link className='nav-link' href='/contests'>
-							Contests
-						</Link>
-						<Link className='nav-link' href='/contests'>
-							Talent
-						</Link>
-						<Link className='nav-link' href='/leaderboard'>
-							Leaderboard
-						</Link>
-						<Link className='nav-link' href='#how-it-works'>
-							How It Works
-						</Link>
-						<Link className='nav-link' href='/participant/wallet'>
-							Rewards
-						</Link>
-					</nav>
-					<div className='home-actions'>
-						<ThemeToggle />
-						<Link className='secondary-link' href='/login'>
-							Log In
-						</Link>
-						<Link className='nav-cta' href='/register'>
-							Sign Up
-						</Link>
-					</div>
-				</header>
 
 				<BannerCarousel />
 
@@ -168,11 +157,11 @@ export function HomePage() {
 			</section>
 
 			<section className='home-steps' aria-label='How Himstar works'>
-				{steps.map(([index, icon, title, detail]) => (
+				{steps.map(([index, img, title, detail]) => (
 					<article className='step-card glass-card' key={title}>
 						<span>{index}</span>
-						<div className='step-icon' aria-hidden='true'>
-							{icon}
+						<div className='step-image-wrap'>
+							<Image src={img} alt='' width={80} height={80} className='step-user-img' />
 						</div>
 						<h3>{title}</h3>
 						<p>{detail}</p>
@@ -195,32 +184,113 @@ export function HomePage() {
 			</section>
 
 			<section className='category-grid' aria-label='Contest categories'>
-				{categories.map(([title, count, tone]) => (
-					<article
-						className='category-card glass-card'
-						key={title}
-						style={{ "--tone": tone } as CSSProperties}>
-						<span className='mini-icon' aria-hidden='true'>
-							[*]
-						</span>
-						<h3>{title}</h3>
-						<small>{count}</small>
-					</article>
-				))}
+				{catDecor.length > 0
+					? catDecor.map((cat, i) => (
+							<Link
+								key={cat.slug}
+								href={`/contests?category=${cat.slug}`}
+								className='cat-card'
+								style={
+									{
+										"--accent": cat.accent,
+										"--grad": cat.gradient,
+										animation: `fadeSlideIn 0.4s ease ${i * 0.07}s both`,
+									} as CSSProperties
+								}
+							>
+								<span className='cat-card-bg' />
+								<span className='cat-card-icon' aria-hidden='true'>
+									{cat.icon}
+								</span>
+								<h3 className='cat-card-title'>{cat.name}</h3>
+								<span className='cat-card-arrow'>
+									<span>&rarr;</span>
+								</span>
+							</Link>
+						))
+					: catThemes.slice(0, 7).map((theme, i) => (
+							<article
+								key={theme.icon}
+								className='cat-card'
+								style={
+									{
+										"--accent": theme.accent,
+										"--grad": theme.gradient,
+										animation: `fadeSlideIn 0.4s ease ${i * 0.07}s both`,
+									} as CSSProperties
+								}
+							>
+								<span className='cat-card-bg' />
+								<span className='cat-card-icon' aria-hidden='true'>
+									{theme.icon}
+								</span>
+								<h3 className='cat-card-title'>Discover</h3>
+								<span className='cat-card-arrow'>
+									<span>&rarr;</span>
+								</span>
+							</article>
+						))}
 			</section>
 
-			<section className='cta-band glass-card'>
+			{premiumContests.length > 0 ? (
+				<>
+					<section className='section-heading'>
+						<p className='eyebrow' style={{ margin: "0 auto" }}>Premium showcases</p>
+						<h2>
+							Active <span className='gradient-text'>Contests</span>
+						</h2>
+					</section>
+					<section className='contest-showcase' aria-label='Active contests'>
+						{premiumContests.map((c, i) => (
+							<Link
+								key={c._id}
+								href={`/contests/${c.slug}`}
+								className='contest-card'
+								style={{ animation: `fadeSlideIn 0.5s ease ${i * 0.08}s both` }}
+							>
+								<span className='contest-card-bg' />
+								{c.bannerUrl || c.heroImageUrl ? (
+									<div className='contest-card-img'>
+										<img src={c.bannerUrl ?? c.heroImageUrl!} alt={c.title} />
+										<span className='contest-card-shine' />
+									</div>
+								) : (
+									<div className='contest-card-img contest-card-img--empty'>
+										<span className='contest-card-shine' />
+										<span className='contest-card-fallback-icon'>⊡</span>
+									</div>
+								)}
+								<div className='contest-card-body'>
+									<span className='contest-card-state'>{stateLabels[c.state] ?? c.state}</span>
+									<h3 className='contest-card-title'>{c.title}</h3>
+									<div className='contest-card-footer'>
+										<span className='contest-card-prize'>
+											<span className='contest-card-rupee'>₹</span>
+											{Number(c.prizePool || 0).toLocaleString("en-IN")}
+											<small>prize pool</small>
+										</span>
+										<span className='contest-card-entry'>
+											{Number(c.entryFee || 0) > 0 ? `₹${Number(c.entryFee)}` : "Free"}
+										</span>
+									</div>
+								</div>
+							</Link>
+						))}
+					</section>
+				</>
+			) : null}
+
+			<section className='cta-band'>
 				<Link className='app-logo' href='/'>
-					<span className='app-logo-mark' aria-hidden='true'>
-						*
-					</span>
+					{/* eslint-disable-next-line @next/next/no-img-element */}
+					<img src='/images/bharatsetu.png' alt='' className='app-logo-mark' />
 					Himstar
 				</Link>
 				<div>
-					<h2>Ready to become the next Himstar?</h2>
-					<p>Join today and take the first step towards your dream.</p>
+					<h2>Ready to become the <span className='gradient-text'>next Himstar</span>?</h2>
+					<p>Join today and take the first step towards your dream. Showcase your talent, compete with the best, and win rewards that celebrate your greatness.</p>
 					<Link className='primary-link' href='/register'>
-						Sign Up Now
+						Start Your Journey
 						<span aria-hidden='true'>-&gt;</span>
 					</Link>
 				</div>

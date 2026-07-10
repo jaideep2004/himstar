@@ -9,6 +9,8 @@ type RoundStats = {
   uniqueVoters: number;
   totalScore: number;
   lastVoteAt?: string;
+  contestTitle?: string | null;
+  roundTitle?: string | null;
 };
 
 type LeaderboardSnapshot = {
@@ -17,6 +19,8 @@ type LeaderboardSnapshot = {
   roundId: string;
   rows: unknown[];
   createdAt?: string;
+  contestTitle?: string | null;
+  roundTitle?: string | null;
 };
 
 export function AdminVotingPage() {
@@ -28,15 +32,17 @@ export function AdminVotingPage() {
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const res = await fetch("/api/admin/voting", { cache: "no-store" });
-      const data = (await res.json()) as {
-        roundStats?: RoundStats[]; leaderboards?: LeaderboardSnapshot[]; error?: string;
-      };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Failed to load voting data."); return; }
-      setRoundStats(data.roundStats ?? []);
-      setLeaderboards(data.leaderboards ?? []);
-      setStatus("idle");
+      try {
+        const res = await fetch("/api/admin/voting", { cache: "no-store" });
+        const data = (await res.json()) as {
+          roundStats?: RoundStats[]; leaderboards?: LeaderboardSnapshot[]; error?: string;
+        };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Failed to load voting data."); return; }
+        setRoundStats(data.roundStats ?? []);
+        setLeaderboards(data.leaderboards ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Failed to load voting data."); } }
     }
     void load();
     return () => { ignore = true; };
@@ -94,8 +100,8 @@ export function AdminVotingPage() {
               {roundStats.map((row, idx) => (
                 <tr key={`${row.contestId}-${row.roundId}`} style={{ animation: `fadeSlideIn 0.2s ease ${idx * 0.04}s both` }}>
                   <td>
-                    <strong>{row.roundId}</strong>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{row.contestId}</div>
+                    <strong>{row.roundTitle ?? `Round ${row.roundId?.slice(-6) ?? "?"}`}</strong>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{row.contestTitle ?? row.contestId?.slice(-6) ?? "?"}</div>
                   </td>
                   <td>{row.totalVotes}</td>
                   <td>{row.uniqueVoters}</td>
@@ -114,8 +120,8 @@ export function AdminVotingPage() {
               {leaderboards.map((snap, idx) => (
                 <tr key={snap._id ?? `${snap.contestId}-${snap.roundId}`} style={{ animation: `fadeSlideIn 0.2s ease ${idx * 0.04}s both` }}>
                   <td>
-                    <strong>{snap.roundId}</strong>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{snap.contestId}</div>
+                    <strong>{snap.roundTitle ?? `Round ${snap.roundId?.slice(-6) ?? "?"}`}</strong>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{snap.contestTitle ?? snap.contestId?.slice(-6) ?? "?"}</div>
                   </td>
                   <td>{snap.rows.length}</td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{snap.createdAt ? new Date(snap.createdAt).toLocaleString() : "N/A"}</td>

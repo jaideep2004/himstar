@@ -28,7 +28,7 @@ type ContestRow = {
 };
 
 const nextTransitions: Record<string, string[]> = {
-  draft: ["published", "cancelled"],
+  draft: ["registration_open", "published", "cancelled"],
   published: ["registration_open", "cancelled"],
   registration_open: ["registration_closed", "cancelled"],
   registration_closed: ["running", "cancelled"],
@@ -42,7 +42,8 @@ function rowId(row: ContestRow) {
   return typeof row._id === "string" ? row._id : "";
 }
 
-function transitionLabel(target: string) {
+function transitionLabel(target: string, currentState: string) {
+  if (target === "registration_open" && currentState === "draft") return "Publish & Open";
   const labels: Record<string, string> = {
     published: "Publish",
     registration_open: "Open registration",
@@ -77,43 +78,51 @@ export function AdminContestsPage() {
 
   async function loadContests() {
     setStatus("loading");
-    const res = await fetch("/api/admin/contests", { cache: "no-store" });
-    const data = (await res.json()) as { contests?: ContestRow[]; error?: string };
-    if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load contests."); toast.error(data.error ?? "Unable to load contests."); return; }
-    setContests(data.contests ?? []);
-    setStatus("idle");
+    try {
+      const res = await fetch("/api/admin/contests", { cache: "no-store" });
+      const data = (await res.json()) as { contests?: ContestRow[]; error?: string };
+      if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load contests."); toast.error(data.error ?? "Unable to load contests."); return; }
+      setContests(data.contests ?? []);
+      setStatus("idle");
+    } catch { setStatus("error"); setMessage("Unable to load contests."); toast.error("Unable to load contests."); }
   }
 
   async function transition(id: string, to: string) {
     setMessage("");
-    const res = await fetch(`/api/admin/contests/${id}/transition`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ to }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { setMessage(data.error ?? "Contest transition failed."); toast.error(data.error ?? "Contest transition failed."); return; }
-    toast.success(`Contest moved to ${to.replaceAll("_", " ")}.`);
-    await loadContests();
+    try {
+      const res = await fetch(`/api/admin/contests/${id}/transition`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { setMessage(data.error ?? "Contest transition failed."); toast.error(data.error ?? "Contest transition failed."); return; }
+      toast.success(`Contest moved to ${to.replaceAll("_", " ")}.`);
+      await loadContests();
+    } catch { setMessage("Contest transition failed."); toast.error("Contest transition failed."); }
   }
 
   async function deleteContest(id: string) {
-    const res = await fetch(`/api/admin/contests/${id}`, { method: "DELETE" });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) { toast.error(data.error ?? "Unable to delete contest."); return; }
-    toast.success("Contest deleted.");
-    await loadContests();
+    try {
+      const res = await fetch(`/api/admin/contests/${id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) { toast.error(data.error ?? "Unable to delete contest."); return; }
+      toast.success("Contest deleted.");
+      await loadContests();
+    } catch { toast.error("Unable to delete contest."); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const res = await fetch("/api/admin/contests", { cache: "no-store" });
-      const data = (await res.json()) as { contests?: ContestRow[]; error?: string };
-      if (ignore) return;
-      if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load contests."); toast.error(data.error ?? "Unable to load contests."); return; }
-      setContests(data.contests ?? []);
-      setStatus("idle");
+      try {
+        const res = await fetch("/api/admin/contests", { cache: "no-store" });
+        const data = (await res.json()) as { contests?: ContestRow[]; error?: string };
+        if (ignore) return;
+        if (!res.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load contests."); toast.error(data.error ?? "Unable to load contests."); return; }
+        setContests(data.contests ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Unable to load contests."); toast.error("Unable to load contests."); } }
     }
     void load();
     return () => { ignore = true; };
@@ -227,7 +236,7 @@ export function AdminContestsPage() {
                       <div className="ops-actions">
                         {(nextTransitions[c.state] ?? []).map((target) => (
                           <button className="btn-compact" type="button" onClick={() => void transition(id, target)} disabled={!id} key={target}>
-                            {transitionLabel(target)}
+                            {transitionLabel(target, c.state)}
                           </button>
                         ))}
                         <Link className="btn-compact" href={`/admin/contests/view/${c.slug}`}>

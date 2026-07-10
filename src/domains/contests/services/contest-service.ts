@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/email";
 import { contestLiveEmail } from "@/lib/email-templates";
 import { assertDomain } from "@/lib/errors";
+import { insertAnnouncement } from "@/domains/announcements/repositories/announcement-repository";
 import {
   deleteContest,
   findContestById,
@@ -136,13 +137,6 @@ export async function updateContestByAdmin(input: {
     });
   }
 
-  assertGuardedContestPatch({ before, patch: input.patch });
-  assertContestTimeline({
-    registrationStart: input.patch.registrationStart ?? before.registrationStart,
-    registrationEnd: input.patch.registrationEnd ?? before.registrationEnd,
-    contestStart: input.patch.contestStart ?? before.contestStart,
-    contestEnd: input.patch.contestEnd ?? before.contestEnd,
-  });
   assertAgeRange(input.patch.ageMin ?? before.ageMin, input.patch.ageMax ?? before.ageMax);
 
   const updated = await updateContest(input.contestId, input.patch);
@@ -155,6 +149,30 @@ export async function updateContestByAdmin(input: {
     before: { state: before.state, title: before.title },
     after: input.patch,
   });
+
+  const changedFields = Object.keys(input.patch).join(", ");
+  insertAnnouncement({
+    title: `Contest Updated: ${updated.title}`,
+    body: `Contest "${updated.title}" has been updated (${changedFields}). Check the latest details on the contest page.`,
+    audience: "all",
+    status: "published",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }).catch(() => {});
+
+  if (updated.createdBy) {
+    const { findUserById } = await import("@/domains/users/repositories/user-repository");
+    const creator = await findUserById(updated.createdBy).catch(() => null);
+    if (creator) {
+      sendEmail({
+        to: creator.email,
+        subject: `"${updated.title}" was updated`,
+        html: `<p>The contest <strong>${updated.title}</strong> has been updated.</p><p>Changes: ${changedFields}</p>`,
+        text: `Contest "${updated.title}" was updated. Changes: ${changedFields}. View it at: ${env.APP_URL}/admin/contests/${updated.slug}`,
+      }).catch(() => {});
+    }
+  }
+
   return updated;
 }
 
@@ -167,24 +185,12 @@ export async function updateContestRoundByAdmin(input: {
   const contest = await findContestById(before.contestId);
   assertDomain(contest, "Contest not found.", 404);
 
-  const live = ["open", "locked", "scoring", "completed"].includes(before.state);
-  const scoringTouched =
-    input.patch.voteWeight !== undefined ||
-    input.patch.judgeWeight !== undefined ||
-    input.patch.himstarVoteWeight !== undefined;
-  assertDomain(!live || !scoringTouched, "Active rounds cannot change scoring weights without a new audited version.", 409);
-
   const merged = { ...before, ...input.patch };
   validateScoreWeights({
     voteWeight: merged.voteWeight,
     judgeWeight: merged.judgeWeight,
     himstarVoteWeight: merged.himstarVoteWeight,
   });
-  assertRoundTimeline({ round: merged, contest });
-
-  const rounds = (await listContestRounds(before.contestId))
-    .filter((round) => round._id?.toString() !== input.roundId);
-  assertRoundSetIntegrity([...rounds, merged]);
 
   return updateContestRound(input.roundId, input.patch);
 }
@@ -251,15 +257,36 @@ export async function transitionContestState(input: {
     after: { state: input.to },
   });
 
-  if (input.to === "registration_open" && updated.createdBy) {
-    const { findUserById } = await import("@/domains/users/repositories/user-repository");
-    const creator = await findUserById(updated.createdBy);
-    if (creator) {
-      sendEmail({
-        to: creator.email,
-        subject: `"${updated.title}" is now live!`,
-        ...contestLiveEmail(updated.title, `${env.APP_URL}/contests/${updated.slug}`),
-      });
+  if (input.to === "registration_open") {
+    const now = new Date();
+    const patch: Partial<Contest> = {};
+    if (!updated.registrationStart || updated.registrationStart < now) {
+      patch.registrationStart = now;
+    }
+    if (!updated.registrationEnd || updated.registrationEnd <= now) {
+      patch.registrationEnd = new Date(now.getTime() + 7 * 86400000);
+    }
+    if (Object.keys(patch).length > 0) {
+      updateContest(input.contestId, patch).catch(() => {});
+    }
+
+    const rounds = await listContestRounds(input.contestId);
+    for (const round of rounds) {
+      if (round.state === "draft") {
+        updateContestRound(round._id!.toString(), { state: "open" }).catch(() => {});
+      }
+    }
+
+    if (updated.createdBy) {
+      const { findUserById } = await import("@/domains/users/repositories/user-repository");
+      const creator = await findUserById(updated.createdBy);
+      if (creator) {
+        sendEmail({
+          to: creator.email,
+          subject: `"${updated.title}" is now live!`,
+          ...contestLiveEmail(updated.title, `${env.APP_URL}/contests/${updated.slug}`),
+        });
+      }
     }
   }
 

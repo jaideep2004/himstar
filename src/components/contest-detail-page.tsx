@@ -80,7 +80,7 @@ export function ContestDetailPage() {
 
     if (!data.paymentRequired) {
       setStatus("idle");
-      const msg = `Enrollment complete: ${data.enrollmentId}.`;
+      const msg = `Enrollment complete! You are now registered for ${contest?.title ?? "the contest"}.`;
       setMessage(msg);
       toast.success(msg);
       return;
@@ -120,7 +120,20 @@ export function ContestDetailPage() {
       name: "Himstar",
       description: `Enrollment: ${contest.title}`,
       order_id: data.orderId,
-      handler: () => {
+      handler: async (response: { razorpay_payment_id?: string; razorpay_order_id?: string; razorpay_signature?: string }) => {
+        if (response?.razorpay_order_id && data.orderId) {
+          const confirmRes = await fetch(`/api/contests/${contest.slug}/enroll/confirm`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ orderId: response.razorpay_order_id }),
+          });
+          if (!confirmRes.ok) {
+            const errData = (await confirmRes.json()) as { error?: string };
+            setMessage(errData.error ?? "Payment confirmed but enrollment failed. Contact support.");
+            toast.error("Enrollment confirmation failed. Contact support.");
+            return;
+          }
+        }
         setStatus("idle");
         setMessage("Payment successful. You are enrolled!");
         toast.success("Enrolled successfully!");

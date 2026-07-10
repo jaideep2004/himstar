@@ -3,9 +3,14 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import BadgeOutlined from "@mui/icons-material/BadgeOutlined";
+import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
+import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
+import HourglassTopOutlined from "@mui/icons-material/HourglassTopOutlined";
 import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
+import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
+import { MetricSkeleton } from "@/components/ui/workspace";
 
 type UploadField = "aadhaarFront" | "aadhaarBack" | "ageProof";
 type KycStatus = "pending" | "approved" | "rejected" | "resubmission_required";
@@ -24,22 +29,23 @@ const uploadFields: Array<{
   id: UploadField;
   name: string;
   label: string;
+  icon: React.ReactNode;
   detail: string;
   required?: boolean;
 }> = [
-  { id: "aadhaarFront", name: "aadhaarFront", label: "Aadhaar front", detail: "JPG, PNG, WEBP, or PDF up to 5 MB.", required: true },
-  { id: "aadhaarBack", name: "aadhaarBack", label: "Aadhaar back", detail: "Back side must be clear and readable.", required: true },
-  { id: "ageProof", name: "ageProof", label: "Age proof", detail: "Optional if Aadhaar already proves age." },
+  { id: "aadhaarFront", name: "aadhaarFront", label: "Aadhaar Front", icon: <CloudUploadOutlined />, detail: "JPG, PNG, WEBP, or PDF up to 5 MB.", required: true },
+  { id: "aadhaarBack", name: "aadhaarBack", label: "Aadhaar Back", icon: <CloudUploadOutlined />, detail: "Back side must be clear and readable.", required: true },
+  { id: "ageProof", name: "ageProof", label: "Age Proof", icon: <DescriptionOutlined />, detail: "Optional if Aadhaar already proves age." },
 ];
 
-function kycPillClass(s?: string): string {
-  const map: Record<string, string> = {
-    approved: "pill-soft-success",
-    pending: "pill-soft-warning",
-    rejected: "pill-soft-danger",
-    resubmission_required: "pill-soft-warning",
-  };
-  return s ? (map[s] ?? "pill-soft-neutral") : "pill-soft-neutral";
+function kycStatusMeta(status?: string, remarks?: string) {
+  switch (status) {
+    case "approved": return { icon: <CheckCircleOutlineOutlined />, label: "Verified", cls: "pill-soft-success", desc: "Your identity has been verified. You can now enroll in contests.", color: "#22c55e" };
+    case "pending": return { icon: <HourglassTopOutlined />, label: "Under Review", cls: "pill-soft-warning", desc: "Your documents are being reviewed by the admin team.", color: "#f59e0b" };
+    case "rejected": return { icon: <ErrorOutlineOutlined />, label: "Rejected", cls: "pill-soft-danger", desc: remarks ?? "Your submission was rejected. Please resubmit.", color: "#ef4444" };
+    case "resubmission_required": return { icon: <WarningAmberOutlined />, label: "Resubmission Needed", cls: "pill-soft-warning", desc: remarks ?? "Changes requested. Upload corrected documents.", color: "#f59e0b" };
+    default: return { icon: <BadgeOutlined />, label: "Not Submitted", cls: "pill-soft-neutral", desc: "Upload Aadhaar front/back to unlock contest enrollment.", color: "var(--text-muted)" };
+  }
 }
 
 export default function KycPage() {
@@ -48,6 +54,7 @@ export default function KycPage() {
   const [currentKyc, setCurrentKyc] = useState<KycRequest | null>(null);
   const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let ignore = false;
@@ -55,10 +62,15 @@ export default function KycPage() {
       const response = await fetch("/api/kyc", { cache: "no-store" });
       const data = (await response.json()) as { kyc?: KycRequest | null };
       if (!ignore && response.ok) setCurrentKyc(data.kyc ?? null);
+      if (!ignore) setLoading(false);
     }
     void loadKyc();
     return () => { ignore = true; };
   }, []);
+
+  useEffect(() => {
+    return () => { Object.values(previews).forEach((url) => { if (url) URL.revokeObjectURL(url); }); };
+  }, [previews]);
 
   function handleFileChange(field: UploadField, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -68,10 +80,6 @@ export default function KycPage() {
       return { ...prev, [field]: file?.type.startsWith("image/") ? URL.createObjectURL(file) : undefined };
     });
   }
-
-  useEffect(() => {
-    return () => { Object.values(previews).forEach((url) => { if (url) URL.revokeObjectURL(url); }); };
-  }, [previews]);
 
   async function uploadFile(field: UploadField) {
     const file = files[field];
@@ -100,6 +108,8 @@ export default function KycPage() {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "KYC submit failed.");
+      setFiles({});
+      setPreviews({});
       setStatus("success");
       setMessage("KYC submitted for admin review.");
       const latest = await fetch("/api/kyc", { cache: "no-store" });
@@ -112,111 +122,173 @@ export default function KycPage() {
 
   const kycStatus = currentKyc?.status;
   const isLocked = kycStatus === "pending" || kycStatus === "approved";
+  const meta = kycStatusMeta(kycStatus, currentKyc?.remarks);
+
+  if (loading) {
+    return (
+      <div className="dashboard-content admin-dashboard-content">
+        <section className="metric-grid admin-metric-grid">
+          {Array.from({ length: 3 }).map((_, i) => <MetricSkeleton key={i} />)}
+        </section>
+      </div>
+    );
+  }
 
   return (
-    <main className="ops-page">
-      <section className="section-header" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 16, marginBottom: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <span style={{ width: 44, height: 44, borderRadius: 12, background: "var(--primary)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", flex: "0 0 44px" }}>
-            <ShieldOutlined />
-          </span>
-          <div>
-            <p style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--primary)", margin: 0 }}>Identity verification</p>
-            <h1 style={{ fontSize: 28, margin: 0 }}>Verify your profile</h1>
-            <p style={{ margin: "2px 0 0", color: "var(--text-secondary)", fontSize: 14 }}>Upload identity documents for admin review.</p>
-          </div>
+    <div className="dashboard-content admin-dashboard-content">
+      <section className="welcome-row">
+        <div>
+          <h1>Identity Verification</h1>
+          <p>Upload your documents to verify your identity and unlock contest enrollment.</p>
         </div>
       </section>
 
-      <section className="card-elevated" style={{ width: "min(720px, 100%)", marginBottom: 24, padding: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
-          <span style={{ width: 36, height: 36, borderRadius: 10, background: "var(--surface-secondary)", display: "flex", alignItems: "center", justifyContent: "center", flex: "0 0 36px" }}>
-            <BadgeOutlined style={{ fontSize: 18, color: "var(--primary)" }} />
+      <section className="metric-grid admin-metric-grid" aria-label="KYC status">
+        <article className="metric-card">
+          <span className="dash-icon" aria-hidden="true" style={{ background: `${meta.color}22`, boxShadow: `inset 0 0 0 1px ${meta.color}33` }}>
+            {meta.icon}
           </span>
-          <div>
-            <h2 style={{ fontSize: 20, margin: 0 }}>Identity documents</h2>
-            <p style={{ margin: "2px 0 0", color: "var(--text-secondary)", fontSize: 13 }}>Submit readable files. Admin can approve, reject, or request resubmission.</p>
-          </div>
-        </div>
+          <span className="mini-muted">KYC Status</span>
+          <strong>{meta.label}</strong>
+          <span className="trend-up">{kycStatus ?? "Pending submission"}</span>
+        </article>
+        <article className="metric-card">
+          <span className="dash-icon" aria-hidden="true" style={{ background: files.aadhaarFront ? "#22c55e22" : "#6b728022", boxShadow: files.aadhaarFront ? "inset 0 0 0 1px #22c55e33" : "inset 0 0 0 1px #6b728033" }}>
+            <CloudUploadOutlined />
+          </span>
+          <span className="mini-muted">Front Upload</span>
+          <strong>{files.aadhaarFront?.name ?? "Not selected"}</strong>
+          <span className={files.aadhaarFront ? "trend-up" : "trend-down"}>{files.aadhaarFront ? `${(files.aadhaarFront.size / 1024).toFixed(0)} KB` : "Select file"}</span>
+        </article>
+        <article className="metric-card">
+          <span className="dash-icon" aria-hidden="true" style={{ background: files.aadhaarBack ? "#22c55e22" : "#6b728022", boxShadow: files.aadhaarBack ? "inset 0 0 0 1px #22c55e33" : "inset 0 0 0 1px #6b728033" }}>
+            <CloudUploadOutlined />
+          </span>
+          <span className="mini-muted">Back Upload</span>
+          <strong>{files.aadhaarBack?.name ?? "Not selected"}</strong>
+          <span className={files.aadhaarBack ? "trend-up" : "trend-down"}>{files.aadhaarBack ? `${(files.aadhaarBack.size / 1024).toFixed(0)} KB` : "Select file"}</span>
+        </article>
+      </section>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderRadius: 10, background: "var(--surface-secondary)", marginBottom: 20 }}>
-          <span className={`pill-soft ${kycPillClass(kycStatus)}`} style={{ fontSize: 12 }}>
-            {kycStatus?.replaceAll("_", " ") ?? "not submitted"}
-          </span>
-          <div style={{ flex: 1 }}>
-            <strong style={{ fontSize: 14 }}>
-              {kycStatus === "approved" ? "Verification complete"
-                : kycStatus === "pending" ? "Under admin review"
-                : kycStatus === "resubmission_required" ? "Resubmission needed"
-                : kycStatus === "rejected" ? "Rejected"
-                : "Ready for first submission"}
-            </strong>
-            <p style={{ margin: 0, fontSize: 12, color: "var(--text-muted)" }}>
-              {currentKyc?.remarks ??
-                (currentKyc?.createdAt ? `Submitted ${new Date(currentKyc.createdAt).toLocaleString()}` : "Upload Aadhaar front/back to unlock contest enrollment.")}
+      <div className="admin-workspace-grid">
+        <div className="admin-main-stack">
+          <article className="dash-card">
+            <div className="welcome-row">
+              <h2>Upload Documents</h2>
+              <span className={`pill-soft ${meta.cls}`} style={{ fontSize: 12 }}>
+                {meta.icon} {meta.label}
+              </span>
+            </div>
+
+            <p style={{ color: "var(--text-secondary)", fontSize: 14, margin: "0 0 20px" }}>
+              {meta.desc}
             </p>
-          </div>
-        </div>
 
-        <form className="auth-form editor-form" onSubmit={handleSubmit}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 12 }}>
-            {uploadFields.map((field) => (
-              <label key={field.id} className="kyc-upload" style={{
-                display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 20, borderRadius: 12,
-                border: "2px dashed var(--border)", cursor: "pointer", textAlign: "center", transition: "border-color 0.15s",
-                position: "relative", overflow: "hidden",
-              }}>
-                <input
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  name={field.name}
-                  required={field.required}
-                  type="file"
-                  style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }}
-                  onChange={(e) => handleFileChange(field.id, e)}
-                  disabled={isLocked}
-                />
-                <span style={{ color: "var(--primary)" }}>
-                  {field.id === "ageProof" ? <DescriptionOutlined /> : <CloudUploadOutlined />}
-                </span>
-                {previews[field.id] ? (
-                  <img src={previews[field.id]} alt="" style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 8 }} />
-                ) : null}
-                <strong style={{ fontSize: 14 }}>{field.label}</strong>
-                <small style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.3 }}>{files[field.id]?.name ?? field.detail}</small>
-              </label>
-            ))}
-          </div>
-
-          {currentKyc?.aadhaarFrontUrl || currentKyc?.aadhaarBackUrl ? (
-            <section style={{ marginTop: 20 }}>
-              <h4 style={{ fontSize: 14, margin: "0 0 8px", color: "var(--text-primary)" }}>Previously submitted</h4>
-              <div className="doc-thumb-grid">
-                {[["Front", currentKyc.aadhaarFrontUrl], ["Back", currentKyc.aadhaarBackUrl], ["Age proof", currentKyc.ageProofUrl]].map(([label, url]) =>
-                  url ? (
-                    <a href={url} target="_blank" rel="noreferrer" key={label} className="doc-thumb">
-                      {String(url).match(/\.(png|jpe?g|webp)(\?|$)/i) ? <img src={String(url)} alt={`${label}`} /> : <DescriptionOutlined style={{ fontSize: 28 }} />}
-                      <span className="doc-thumb-label">{label}</span>
-                    </a>
-                  ) : null
-                )}
+            {currentKyc?.remarks ? (
+              <div style={{ display: "flex", gap: 10, padding: "12px 16px", borderRadius: 10, background: kycStatus === "rejected" ? "rgba(239,68,68,0.08)" : "rgba(245,158,11,0.08)", marginBottom: 20, alignItems: "flex-start" }}>
+                <span style={{ color: kycStatus === "rejected" ? "var(--error)" : "var(--warning)", flexShrink: 0, marginTop: 2 }}>{kycStatus === "rejected" ? <ErrorOutlineOutlined /> : <WarningAmberOutlined />}</span>
+                <div>
+                  <strong style={{ fontSize: 14 }}>Admin remarks</strong>
+                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--text-secondary)" }}>{currentKyc.remarks}</p>
+                </div>
               </div>
-            </section>
-          ) : null}
+            ) : null}
 
-          {message ? (
-            <p className={`auth-message auth-message-${status === "error" ? "error" : "success"}`} style={{ marginTop: 16 }} aria-live="polite">
-              {message}
-            </p>
-          ) : null}
+            <form className="kyc-form" onSubmit={handleSubmit}>
+              <div className="kyc-upload-grid">
+                {uploadFields.map((field) => (
+                  <label key={field.id} className="kyc-upload">
+                    <input
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      name={field.name}
+                      required={field.required}
+                      type="file"
+                      onChange={(e) => handleFileChange(field.id, e)}
+                      disabled={isLocked}
+                    />
+                    <span className="kyc-upload-icon">{field.icon}</span>
+                    {previews[field.id] ? (
+                      <img src={previews[field.id]} alt="" style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                    ) : null}
+                    <strong style={{ fontSize: 14 }}>{field.label}</strong>
+                    <small>{files[field.id]?.name ?? field.detail}</small>
+                  </label>
+                ))}
+              </div>
 
-          <button className="form-button" type="submit" disabled={status === "uploading" || isLocked} style={{ marginTop: 16 }}>
-            {status === "uploading" ? "Uploading..."
-              : kycStatus === "resubmission_required" ? "Resubmit KYC"
-              : "Submit KYC"}
-            <span aria-hidden="true"> &rarr;</span>
-          </button>
-        </form>
-      </section>
-    </main>
+              {currentKyc?.aadhaarFrontUrl || currentKyc?.aadhaarBackUrl ? (
+                <section style={{ marginTop: 24 }}>
+                  <h4 style={{ fontSize: 14, margin: "0 0 12px", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
+                    <BadgeOutlined style={{ fontSize: 16 }} /> Previously submitted
+                  </h4>
+                  <div className="doc-thumb-grid">
+                    {[["Front", currentKyc.aadhaarFrontUrl], ["Back", currentKyc.aadhaarBackUrl], ["Age proof", currentKyc.ageProofUrl]].map(([label, url]) =>
+                      url ? (
+                        <a href={url} target="_blank" rel="noreferrer" key={label} className="doc-thumb">
+                          {String(url).match(/\.(png|jpe?g|webp)(\?|$)/i) ? <img src={String(url)} alt={`${label}`} /> : <DescriptionOutlined style={{ fontSize: 28 }} />}
+                          <span className="doc-thumb-label">{label}</span>
+                        </a>
+                      ) : null
+                    )}
+                  </div>
+                </section>
+              ) : null}
+
+              {message ? (
+                <p className={`auth-message auth-message-${status === "error" ? "error" : "success"}`} style={{ marginTop: 16 }} aria-live="polite">
+                  {message}
+                </p>
+              ) : null}
+
+              <button className="form-button" type="submit" disabled={status === "uploading" || isLocked} style={{ marginTop: 18 }}>
+                {status === "uploading" ? "Uploading..."
+                  : kycStatus === "resubmission_required" ? "Resubmit KYC"
+                  : "Submit KYC"}
+                <span aria-hidden="true"> &rarr;</span>
+              </button>
+            </form>
+          </article>
+        </div>
+
+        <aside className="admin-side-stack">
+          <section className="side-panel">
+            <div className="welcome-row">
+              <h2>Requirements</h2>
+            </div>
+            <div style={{ display: "grid", gap: 12, fontSize: 13, color: "var(--text-secondary)" }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <span style={{ color: "var(--primary)", fontSize: 16, flexShrink: 0 }}>1</span>
+                <div><strong style={{ color: "var(--text-primary)" }}>Aadhaar Front</strong><br />Clear photo of the front side.</div>
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <span style={{ color: "var(--primary)", fontSize: 16, flexShrink: 0 }}>2</span>
+                <div><strong style={{ color: "var(--text-primary)" }}>Aadhaar Back</strong><br />Back side with address details.</div>
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 16, flexShrink: 0 }}>3</span>
+                <div><strong style={{ color: "var(--text-primary)" }}>Age Proof (Optional)</strong><br />Additional age verification document.</div>
+              </div>
+            </div>
+          </section>
+          <section className="side-panel">
+            <h2>After Submission</h2>
+            <div className="system-list">
+              <div className="system-item">
+                <span className="system-left"><span className="mini-square"><HourglassTopOutlined /></span>Review</span>
+                <span>~24-48 hrs</span>
+              </div>
+              <div className="system-item">
+                <span className="system-left"><span className="mini-square"><CheckCircleOutlineOutlined /></span>Approved</span>
+                <span>Enroll now</span>
+              </div>
+              <div className="system-item">
+                <span className="system-left"><span className="mini-square"><ShieldOutlined /></span>Secure</span>
+                <span>Encrypted</span>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
   );
 }

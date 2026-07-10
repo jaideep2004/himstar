@@ -31,12 +31,14 @@ export function AdminAuditPage() {
   useEffect(() => {
     let ignore = false;
     async function loadAudit() {
-      const response = await fetch("/api/admin/audit", { cache: "no-store" });
-      const data = (await response.json()) as { auditLogs?: AuditLog[]; error?: string };
-      if (ignore) return;
-      if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load audit logs."); return; }
-      setLogs(data.auditLogs ?? []);
-      setStatus("idle");
+      try {
+        const response = await fetch("/api/admin/audit", { cache: "no-store" });
+        const data = (await response.json()) as { auditLogs?: AuditLog[]; error?: string };
+        if (ignore) return;
+        if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load audit logs."); return; }
+        setLogs(data.auditLogs ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Unable to load audit logs."); } }
     }
     void loadAudit();
     return () => { ignore = true; };
@@ -47,8 +49,8 @@ export function AdminAuditPage() {
     return ["all", ...Array.from(types).sort()];
   }, [logs]);
 
-  const [now] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => { /* keep alive */ }, 60_000); return () => clearInterval(id); }, []);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
 
   const filteredLogs = useMemo(() => {
     const timeMs: Record<TimeFilter, number> = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, "all": Infinity };

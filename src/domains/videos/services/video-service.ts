@@ -1,42 +1,27 @@
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { writeAuditLog } from "@/lib/audit";
+import { uploadBlob } from "@/lib/blob-storage";
 import { calculateLeaderboardFromSources } from "@/domains/leaderboard/services/leaderboard-service";
-import { env } from "@/lib/env";
 import { assertDomain } from "@/lib/errors";
-import { getS3Client } from "@/lib/providers";
 import { insertVideo, updateVideoModeration } from "../repositories/video-repository";
 import { validateVideoUpload } from "./upload-policy";
 
-export async function createVideoUploadUrl(input: {
+export async function saveVideoFile(input: {
   userId: string;
   contestId: string;
   roundId: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
+  file: File;
   durationSeconds: number;
 }) {
   validateVideoUpload({
-    mimeType: input.mimeType,
-    sizeBytes: input.sizeBytes,
+    mimeType: input.file.type,
+    sizeBytes: input.file.size,
     durationSeconds: input.durationSeconds,
-    fileName: input.fileName,
-  });
-  assertDomain(env.AWS_S3_BUCKET, "AWS_S3_BUCKET missing.");
-  const extension = input.fileName.split(".").pop()?.toLowerCase() ?? "mp4";
-  const key = `videos/${input.contestId}/${input.roundId}/${input.userId}-${Date.now()}.${extension}`;
-  const command = new PutObjectCommand({
-    Bucket: env.AWS_S3_BUCKET,
-    Key: key,
-    ContentType: input.mimeType,
+    fileName: input.file.name,
   });
 
-  return {
-    key,
-    videoUrl: `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`,
-    uploadUrl: await getSignedUrl(getS3Client(), command, { expiresIn: 60 * 5 }),
-  };
+  const { url } = await uploadBlob(input.file, `videos/${input.userId}`);
+
+  return { videoUrl: url };
 }
 
 export async function submitVideo(input: {

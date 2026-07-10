@@ -39,38 +39,44 @@ export function AdminWithdrawalsPage() {
 
   async function loadWithdrawals() {
     setStatus("loading");
-    const response = await fetch("/api/admin/withdrawals", { cache: "no-store" });
-    const data = (await response.json()) as { withdrawals?: WithdrawalRow[]; error?: string };
-    if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load withdrawals."); return; }
-    setWithdrawals(data.withdrawals ?? []);
-    setStatus("idle");
+    try {
+      const response = await fetch("/api/admin/withdrawals", { cache: "no-store" });
+      const data = (await response.json()) as { withdrawals?: WithdrawalRow[]; error?: string };
+      if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load withdrawals."); return; }
+      setWithdrawals(data.withdrawals ?? []);
+      setStatus("idle");
+    } catch { setStatus("error"); setMessage("Unable to load withdrawals."); }
   }
 
   async function review(id: string, nextStatus: "approved" | "rejected") {
     setMessage("");
-    const response = await fetch(`/api/admin/withdrawals/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        status: nextStatus,
-        remarks: nextStatus === "approved" ? "Approved from payout desk." : "Rejected from payout desk.",
-      }),
-    });
-    const data = (await response.json()) as { error?: string };
-    if (!response.ok) { setMessage(data.error ?? "Withdrawal review failed."); toast.error(data.error ?? "Withdrawal review failed."); return; }
-    toast.success(`Withdrawal ${nextStatus}.`);
-    await loadWithdrawals();
+    try {
+      const response = await fetch(`/api/admin/withdrawals/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          status: nextStatus,
+          remarks: nextStatus === "approved" ? "Approved from payout desk." : "Rejected from payout desk.",
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) { setMessage(data.error ?? "Withdrawal review failed."); toast.error(data.error ?? "Withdrawal review failed."); return; }
+      toast.success(`Withdrawal ${nextStatus}.`);
+      await loadWithdrawals();
+    } catch { setMessage("Withdrawal review failed."); toast.error("Withdrawal review failed."); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const response = await fetch("/api/admin/withdrawals", { cache: "no-store" });
-      const data = (await response.json()) as { withdrawals?: WithdrawalRow[]; error?: string };
-      if (ignore) return;
-      if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load withdrawals."); return; }
-      setWithdrawals(data.withdrawals ?? []);
-      setStatus("idle");
+      try {
+        const response = await fetch("/api/admin/withdrawals", { cache: "no-store" });
+        const data = (await response.json()) as { withdrawals?: WithdrawalRow[]; error?: string };
+        if (ignore) return;
+        if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Unable to load withdrawals."); return; }
+        setWithdrawals(data.withdrawals ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); setMessage("Unable to load withdrawals."); } }
     }
     void load();
     return () => { ignore = true; };

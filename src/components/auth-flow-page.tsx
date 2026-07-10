@@ -50,24 +50,21 @@ export function AuthFlowPage({
     setStatus("loading");
     setMessage("");
 
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const payload = Object.fromEntries(page.fields.map((field) => [field.name, String(form.get(field.name) ?? "")]));
-    const response = await fetch(page.endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = (await response.json()) as { error?: string };
-
-    if (!response.ok) {
-      setStatus("error");
-      setMessage(data.error ?? "Request failed.");
-      return;
-    }
-
-    setStatus("success");
-    setMessage("Request completed.");
-    event.currentTarget.reset();
+    try {
+      const response = await fetch(page.endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) { setStatus("error"); setMessage(data.error ?? "Request failed."); return; }
+      setStatus("success");
+      setMessage("Request completed.");
+      formEl.reset();
+    } catch { setStatus("error"); setMessage("Request failed."); }
   }
 
   return (

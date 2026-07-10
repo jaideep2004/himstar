@@ -14,28 +14,31 @@ export function AdminCreateUserPage() {
     event.preventDefault();
     setStatus("saving");
     setMessage("");
-    const form = new FormData(event.currentTarget);
-    const res = await fetch("/api/admin/users", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: String(form.get("name") ?? ""),
-        email: String(form.get("email") ?? ""),
-        phone: String(form.get("phone") ?? ""),
-        password: String(form.get("password") ?? ""),
-        role: String(form.get("role") ?? "judge"),
-      }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setStatus("error");
-      const msg = data.error ?? "Unable to create user.";
-      setMessage(msg);
-      toast.error(msg);
-      return;
-    }
-    toast.success("Account created.");
-    router.push("/admin/users");
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: String(form.get("name") ?? ""),
+          email: String(form.get("email") ?? ""),
+          phone: String(form.get("phone") ?? ""),
+          password: String(form.get("password") ?? ""),
+          role: String(form.get("role") ?? "judge"),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setStatus("error");
+        const msg = data.error ?? "Unable to create user.";
+        setMessage(msg);
+        toast.error(msg);
+        return;
+      }
+      toast.success("Account created.");
+      router.push("/admin/users");
+    } catch { setStatus("error"); setMessage("Unable to create user."); toast.error("Unable to create user."); }
   }
 
   return (

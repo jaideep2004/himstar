@@ -10,6 +10,7 @@ type Enrollment = {
   status: string;
   joinedAt?: string;
   createdAt?: string;
+  contestTitle?: string | null;
 };
 
 function statusPillClass(s: string): string {
@@ -59,9 +60,9 @@ export function PaymentFlowPage() {
             ) : null}
             {enrollments.map((enrollment, idx) => (
               <tr key={enrollment._id ?? `${enrollment.contestId}-${enrollment.createdAt}`} style={{ animation: `fadeSlideIn 0.25s ease ${idx * 0.04}s both` }}>
-                <td><strong>{enrollment.contestId}</strong></td>
-                <td><span className={`pill-soft ${statusPillClass(enrollment.status)}`}>{enrollment.status}</span></td>
-                <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{enrollment.paymentId ?? <span style={{ color: "var(--text-muted)" }}>No payment</span>}</td>
+                <td><strong>{enrollment.contestTitle ?? enrollment.contestId}</strong></td>
+                <td><span className={`pill-soft ${statusPillClass(enrollment.status)}`}>{enrollment.status === "registered" ? "Enrolled" : enrollment.status}</span></td>
+                <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{enrollment.paymentId ? "Paid" : <span style={{ color: "var(--text-muted)" }}>Free</span>}</td>
                 <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{enrollment.joinedAt ? new Date(enrollment.joinedAt).toLocaleDateString() : "-"}</td>
               </tr>
             ))}

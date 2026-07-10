@@ -22,21 +22,25 @@ export function AdminAnnouncementsPage() {
   const [message, setMessage] = useState("");
 
   async function loadAnnouncements() {
-    const response = await fetch("/api/admin/announcements", { cache: "no-store" });
-    if (response.ok) {
-      const data = (await response.json()) as { announcements?: Announcement[] };
-      setAnnouncements(data.announcements ?? []);
-    }
+    try {
+      const response = await fetch("/api/admin/announcements", { cache: "no-store" });
+      if (response.ok) {
+        const data = (await response.json()) as { announcements?: Announcement[] };
+        setAnnouncements(data.announcements ?? []);
+      }
+    } catch { setAnnouncements([]); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function loadInitialAnnouncements() {
-      const response = await fetch("/api/admin/announcements", { cache: "no-store" });
-      if (response.ok) {
-        const data = (await response.json()) as { announcements?: Announcement[] };
-        if (!ignore) { setAnnouncements(data.announcements ?? []); }
-      }
+      try {
+        const response = await fetch("/api/admin/announcements", { cache: "no-store" });
+        if (response.ok) {
+          const data = (await response.json()) as { announcements?: Announcement[] };
+          if (!ignore) { setAnnouncements(data.announcements ?? []); }
+        }
+      } catch { if (!ignore) setAnnouncements([]); }
     }
     void loadInitialAnnouncements();
     return () => { ignore = true; };
@@ -68,12 +72,15 @@ export function AdminAnnouncementsPage() {
   }
 
   async function update(id: string, status: string) {
-    await fetch(`/api/admin/announcements/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    await loadAnnouncements();
+    try {
+      const res = await fetch(`/api/admin/announcements/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) { setMessage("Failed to update announcement."); return; }
+      await loadAnnouncements();
+    } catch { setMessage("Failed to update announcement."); }
   }
 
   return (

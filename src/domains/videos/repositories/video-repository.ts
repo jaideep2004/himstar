@@ -9,14 +9,18 @@ export async function insertVideo(video: Omit<ContestVideo, "_id">) {
   return result.insertedId.toString();
 }
 
-export async function listPendingVideos() {
+export async function listVideosByStatus(status?: VideoStatus) {
   const db = await getDb();
-  return db     
+  return db
     .collection<ContestVideo>("videos")
-    .find({ status: "pending", ...notDeletedFilter })
+    .find({ ...(status ? { status } : {}), ...notDeletedFilter })
     .sort({ createdAt: -1 })
     .limit(100)
     .toArray();
+}
+
+export async function listPendingVideos() {
+  return listVideosByStatus("pending");
 }
 
 export async function listUserVideos(participantId: string) {

@@ -18,6 +18,10 @@ type VideoRow = {
   durationSeconds: number;
   status: "pending" | "approved" | "rejected" | "blocked";
   createdAt?: string;
+  participantName?: string | null;
+  contestTitle?: string | null;
+  roundTitle?: string | null;
+  roundNumber?: number | null;
 };
 
 function rowId(row: VideoRow) {
@@ -38,45 +42,51 @@ export function AdminVideosPage() {
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<VideoRow | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "error">("loading");
-  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected" | "blocked">("pending");
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected" | "blocked">("all");
 
   async function loadVideos() {
     setStatus("loading");
-    const q = filter === "all" ? "" : `?status=${filter}`;
-    const response = await fetch(`/api/admin/videos${q}`, { cache: "no-store" });
-    const data = (await response.json()) as { videos?: VideoRow[]; error?: string };
-    if (!response.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load video queue."); return; }
-    setVideos(data.videos ?? []);
-    setStatus("idle");
+    try {
+      const q = filter === "all" ? "" : `?status=${filter}`;
+      const response = await fetch(`/api/admin/videos${q}`, { cache: "no-store" });
+      const data = (await response.json()) as { videos?: VideoRow[]; error?: string };
+      if (!response.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load video queue."); return; }
+      setVideos(data.videos ?? []);
+      setStatus("idle");
+    } catch { setStatus("error"); toast.error("Unable to load video queue."); }
   }
 
   async function moderate(id: string, nextStatus: "approved" | "rejected" | "blocked", reason?: string) {
     setStatus("saving");
-    const response = await fetch(`/api/admin/videos/${id}/moderate`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        status: nextStatus,
-        rejectionReason: nextStatus === "approved" ? undefined : reason || "Rejected from moderation desk.",
-      }),
-    });
-    const data = (await response.json()) as { error?: string };
-    if (!response.ok) { setStatus("idle"); toast.error(data.error ?? "Video moderation failed."); return; }
-    toast.success(`Video ${nextStatus}.`);
-    setSelectedVideo(null);
-    await loadVideos();
+    try {
+      const response = await fetch(`/api/admin/videos/${id}/moderate`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          status: nextStatus,
+          rejectionReason: nextStatus === "approved" ? undefined : reason || "Rejected from moderation desk.",
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) { setStatus("idle"); toast.error(data.error ?? "Video moderation failed."); return; }
+      toast.success(`Video ${nextStatus}.`);
+      setSelectedVideo(null);
+      await loadVideos();
+    } catch { setStatus("idle"); toast.error("Video moderation failed."); }
   }
 
   useEffect(() => {
     let ignore = false;
     async function load() {
-      const q = filter === "all" ? "" : `?status=${filter}`;
-      const response = await fetch(`/api/admin/videos${q}`, { cache: "no-store" });
-      const data = (await response.json()) as { videos?: VideoRow[]; error?: string };
-      if (ignore) return;
-      if (!response.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load video queue."); return; }
-      setVideos(data.videos ?? []);
-      setStatus("idle");
+      try {
+        const q = filter === "all" ? "" : `?status=${filter}`;
+        const response = await fetch(`/api/admin/videos${q}`, { cache: "no-store" });
+        const data = (await response.json()) as { videos?: VideoRow[]; error?: string };
+        if (ignore) return;
+        if (!response.ok) { setStatus("error"); toast.error(data.error ?? "Unable to load video queue."); return; }
+        setVideos(data.videos ?? []);
+        setStatus("idle");
+      } catch { if (!ignore) { setStatus("error"); toast.error("Unable to load video queue."); } }
     }
     void load();
     return () => { ignore = true; };
@@ -154,10 +164,10 @@ export function AdminVideosPage() {
                 const id = rowId(video);
                 return (
                   <tr key={id || `${video.participantId}-${video.roundId}`}>
-                    <td><strong>{video.participantId}</strong></td>
+                    <td><strong>{video.participantName ?? `User ${video.participantId?.slice(-6) ?? "?"}`}</strong></td>
                     <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                      <div>{video.roundId}</div>
-                      <div>{video.contestId}</div>
+                      <div>{video.roundTitle ?? `Round ${video.roundNumber ?? video.roundId}`}</div>
+                      <div>{video.contestTitle ?? video.contestId}</div>
                     </td>
                     <td>{video.durationSeconds}s</td>
                     <td><span className={`pill-soft ${statusPillClass(video.status)}`}>{video.status}</span></td>

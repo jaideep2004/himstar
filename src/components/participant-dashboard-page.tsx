@@ -283,7 +283,8 @@ export function ParticipantDashboardPage() {
         </section>
 
         <section className="cta-band glass-card" style={{ display: "flex", alignItems: "center", gap: 20, padding: 24, flexWrap: "wrap" }}>
-          <span className="app-logo-mark" aria-hidden="true">*</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/bharatsetu.png" alt="" className="app-logo-mark" style={{ width: 30, height: 30 }} />
           <div style={{ flex: 1, minWidth: 200 }}>
             <h2 style={{ margin: 0 }}>You&apos;re <span className="gradient-text">Amazing</span></h2>
             <p style={{ margin: "4px 0 0", color: "var(--text-secondary)" }}>Keep participating in more contests, earn rewards, and become a Himstar.</p>
@@ -334,18 +335,21 @@ export function ParticipantDashboardPage() {
                 <div className="activity-left"><span className="avatar" style={{ width: 36, height: 36, fontSize: 13 }}>{initials}</span><p>No enrollments yet. Explore contests to join.</p></div>
               </div>
             ) : (
-              enrollments.slice(0, 5).map((enr) => (
-                <div className="activity-item" key={enr._id}>
-                  <div className="activity-left">
-                    <span className="mini-square" style={{ width: 36, height: 36 }}><EmojiEventsOutlined /></span>
-                    <div>
-                      <strong style={{ fontSize: 14 }}>Contest enrolled</strong>
-                      <p className="mini-muted" style={{ margin: 0, fontSize: 12 }}>Status: {enr.status}</p>
+              enrollments.slice(0, 5).map((enr) => {
+                const c = contests.find((c) => c._id === enr.contestId);
+                return (
+                  <div className="activity-item" key={enr._id}>
+                    <div className="activity-left">
+                      <span className="mini-square" style={{ width: 36, height: 36 }}><EmojiEventsOutlined /></span>
+                      <div>
+                        <strong style={{ fontSize: 14 }}>{c?.title ?? "Contest enrolled"}</strong>
+                        <p className="mini-muted" style={{ margin: 0, fontSize: 12 }}>{c ? `Status: ${enr.status}` : "Status: enrolled"}</p>
+                      </div>
                     </div>
+                    <span className={`pill-soft ${enr.status === "registered" ? "pill-soft-success" : "pill-soft-warning"}`} style={{ fontSize: 11 }}>{enr.status}</span>
                   </div>
-                  <span className={`pill-soft ${enr.status === "registered" ? "pill-soft-success" : "pill-soft-warning"}`} style={{ fontSize: 11 }}>{enr.status}</span>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
